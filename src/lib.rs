@@ -1,1 +1,210 @@
-//! Shared native and WebGPU rendering core.
+use glam::{Mat4, Vec3};
+use wgpu::{util::DeviceExt, *};
+
+pub const W: u32 = 1280;
+pub const H: u32 = 720;
+const SIZE: Extent3d = Extent3d {
+    width: W,
+    height: H,
+    depth_or_array_layers: 1,
+};
+const COLOR: TextureFormat = TextureFormat::Bgra8Unorm;
+const DEPTH: TextureFormat = TextureFormat::Depth24Plus;
+const INDICES: [u16; 36] = [
+    0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3, 0, 4, 5, 0, 5, 1, 2, 3,
+    7, 2, 7, 6,
+];
+
+pub struct Scene {
+    device: Device,
+    queue: Queue,
+    pipeline: RenderPipeline,
+    indices: Buffer,
+    camera: Buffer,
+    group: BindGroup,
+    depth: TextureView,
+    info: serde_json::Value,
+}
+
+pub fn instance() -> Instance {
+    Instance::new(&InstanceDescriptor {
+        backends: Backends::DX12 | Backends::BROWSER_WEBGPU,
+        ..Default::default()
+    })
+}
+
+impl Scene {
+    pub async fn new(instance: &Instance, surface: Option<&Surface<'_>>) -> Self {
+        let adapter = instance
+            .request_adapter(&RequestAdapterOptions {
+                power_preference: PowerPreference::HighPerformance,
+                compatible_surface: surface,
+                force_fallback_adapter: false,
+            })
+            .await
+            .expect("DX12 / WebGPU unavailable");
+        let a = adapter.get_info();
+        let info = serde_json::json!({"backend":format!("{:?}",a.backend),"adapter":a.name,
+ "driver":a.driver,"timestamp_supported":adapter.features().contains(Features::TIMESTAMP_QUERY)});
+        let (device, queue) = adapter
+            .request_device(&DeviceDescriptor::default(), None)
+            .await
+            .unwrap();
+        if let Some(s) = surface {
+            let mut cfg = s.get_default_config(&adapter, W, H).unwrap();
+            cfg.format = COLOR;
+            cfg.present_mode = PresentMode::Fifo;
+            s.configure(&device, &cfg);
+        }
+        let shader = device.create_shader_module(include_wgsl!("scene.wgsl"));
+        let pipeline = device.create_render_pipeline(&RenderPipelineDescriptor {
+            label: None,
+            layout: None,
+            vertex: VertexState {
+                module: &shader,
+                entry_point: Some("vs"),
+                buffers: &[],
+                compilation_options: Default::default(),
+            },
+            fragment: Some(FragmentState {
+                module: &shader,
+                entry_point: Some("fs"),
+                targets: &[Some(COLOR.into())],
+                compilation_options: Default::default(),
+            }),
+            depth_stencil: Some(DepthStencilState {
+                format: DEPTH,
+                depth_write_enabled: true,
+                depth_compare: CompareFunction::Less,
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            primitive: Default::default(),
+            multisample: Default::default(),
+            multiview: None,
+            cache: None,
+        });
+        let indices = device.create_buffer_init(&util::BufferInitDescriptor {
+            label: None,
+            contents: bytemuck::cast_slice(&INDICES),
+            usage: BufferUsages::INDEX,
+        });
+        let camera = device.create_buffer(&BufferDescriptor {
+            label: None,
+            size: 64,
+            usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let group = device.create_bind_group(&BindGroupDescriptor {
+            label: None,
+            layout: &pipeline.get_bind_group_layout(0),
+            entries: &[BindGroupEntry {
+                binding: 0,
+                resource: camera.as_entire_binding(),
+            }],
+        });
+        let depth = texture(&device, DEPTH, TextureUsages::RENDER_ATTACHMENT)
+            .create_view(&Default::default());
+        Self {
+            device,
+            queue,
+            pipeline,
+            indices,
+            camera,
+            group,
+            depth,
+            info,
+        }
+    }
+
+    fn encode(&self, tick: u32, view: &TextureView) -> CommandEncoder {
+        let angle = 0.62 + (tick % 3600) as f32 * std::f32::consts::TAU / 3600.;
+        let eye = Vec3::new(14. * angle.sin(), 11., 14. * angle.cos());
+        let vp = Mat4::perspective_rh(45f32.to_radians(), W as f32 / H as f32, 0.1, 60.)
+            * Mat4::look_at_rh(eye, Vec3::Y, Vec3::Y);
+        self.queue
+            .write_buffer(&self.camera, 0, bytemuck::bytes_of(&vp));
+        let mut encoder = self.device.create_command_encoder(&Default::default());
+        {
+            let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
+                color_attachments: &[Some(RenderPassColorAttachment {
+                    view,
+                    resolve_target: None,
+                    ops: Operations {
+                        load: LoadOp::Clear(Color {
+                            r: 0.018,
+                            g: 0.035,
+                            b: 0.085,
+                            a: 1.,
+                        }),
+                        store: StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
+                    view: &self.depth,
+                    depth_ops: Some(Operations {
+                        load: LoadOp::Clear(1.),
+                        store: StoreOp::Discard,
+                    }),
+                    stencil_ops: None,
+                }),
+                ..Default::default()
+            });
+            pass.set_pipeline(&self.pipeline);
+            pass.set_bind_group(0, &self.group, &[]);
+            pass.set_index_buffer(self.indices.slice(..), IndexFormat::Uint16);
+            for i in 0..100 {
+                pass.draw_indexed(0..36, 0, i..i + 1);
+            }
+        }
+        encoder
+    }
+
+    pub fn present(&self, s: &Surface<'_>, tick: u32) {
+        let frame = match s.get_current_texture() {
+            Ok(f) => f,
+            Err(SurfaceError::Timeout) => return,
+            Err(e) => panic!("{e}"),
+        };
+        let view = frame.texture.create_view(&Default::default());
+        self.queue.submit([self.encode(tick, &view).finish()]);
+        frame.present();
+    }
+    pub fn info(&self) -> &serde_json::Value {
+        &self.info
+    }
+}
+
+fn texture(device: &Device, format: TextureFormat, usage: TextureUsages) -> Texture {
+    device.create_texture(&TextureDescriptor {
+        label: None,
+        size: SIZE,
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: TextureDimension::D2,
+        format,
+        usage,
+        view_formats: &[],
+    })
+}
+
+#[cfg(target_arch = "wasm32")]
+mod web {
+    use super::*;
+    use wasm_bindgen::prelude::*;
+    #[wasm_bindgen]
+    pub struct Viewer(Scene, Surface<'static>);
+    #[wasm_bindgen]
+    impl Viewer {
+        #[wasm_bindgen]
+        pub async fn open(canvas: web_sys::HtmlCanvasElement) -> Viewer {
+            console_error_panic_hook::set_once();
+            let i = instance();
+            let surface = i.create_surface(SurfaceTarget::Canvas(canvas)).unwrap();
+            Viewer(Scene::new(&i, Some(&surface)).await, surface)
+        }
+        pub fn draw(&self, tick: u32) {
+            self.0.present(&self.1, tick)
+        }
+    }
+}
