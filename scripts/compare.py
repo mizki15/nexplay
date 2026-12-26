@@ -10,6 +10,7 @@ from datetime import datetime
 from pathlib import Path
 from browser import ROOT, run_browser
 from quality import check
+from report import report
 
 
 def save(path, data):
@@ -87,6 +88,8 @@ def main():
         summary = dict(runs=runs, median_fps=medians, A_over_C=medians["A"]/medians["C"])
         save(base / "summary.json", summary)
         print(summary, flush=True)
+    report(base)
+    print(base / "report.html")
 
 
 if __name__ == "__main__":
