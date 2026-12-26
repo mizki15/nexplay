@@ -5,6 +5,7 @@ import json
 from math import ceil
 import os
 import subprocess
+from analysis_report import render
 from browser import ROOT, run_browser
 from compare import save, output
 
@@ -58,6 +59,9 @@ def main():
             results["runs"][key] = result
             save(base/"summary.json",results)
             print(result,flush=True)
+
+    render(base)
+    print(base/"report.html")
 
 
 if __name__ == "__main__":
