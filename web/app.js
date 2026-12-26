@@ -12,12 +12,20 @@ async function main() {
   if (!navigator.gpu) throw Error("WebGPU が利用できません。localhost と GPU 設定を確認してください。");
   await init();
   const height = Number(params.get("height") || 720);
-  const viewer = await Viewer.open(document.querySelector("canvas"), height);
+  const rounds = token ? Number(params.get("diagnostic")) : 0;
+  const viewer = await Viewer.open(document.querySelector("canvas"), height, rounds > 0);
   if (token) {
     const adapter = await navigator.gpu.requestAdapter({powerPreference:"high-performance"});
     const {vendor, architecture, description, device, isFallbackAdapter} = adapter.info;
     if (isFallbackAdapter) throw Error("Software adapter");
     viewer.draw(0);
+    if (rounds) {
+      const result = JSON.parse(await viewer.diagnose(+params.get("frames"), +params.get("warmup"), rounds));
+      result.browser = navigator.userAgent;
+      result.adapter_probe = {vendor, architecture, description, device, isFallbackAdapter};
+      await send("run.json", JSON.stringify(result));
+      return;
+    }
     const duration = Number(params.get("duration"));
     if (duration) {
       document.body.classList.add("replay");

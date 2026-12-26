@@ -18,7 +18,7 @@ impl Scene {
             TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
         )
     }
-    fn staging(&self, size: u64) -> Buffer {
+    pub(super) fn staging(&self, size: u64) -> Buffer {
         self.device.create_buffer(&BufferDescriptor {
             label: None,
             size,
@@ -26,7 +26,7 @@ impl Scene {
             mapped_at_creation: false,
         })
     }
-    async fn mapped(&self, b: &Buffer) {
+    pub(super) async fn mapped(&self, b: &Buffer) {
         let (tx, rx) = oneshot::channel();
         b.slice(..).map_async(MapMode::Read, move |r| {
             let _ = tx.send(r);
@@ -49,21 +49,66 @@ impl Scene {
     }
 
     pub async fn bench(&self, frames: u32, warmup_ms: u32) -> Value {
+        self.trial(frames, warmup_ms, 2, true, false).await
+    }
+
+    pub async fn diagnose(&self, frames: u32, warmup: u32, rounds: u32) -> Value {
+        assert!((1..=5).contains(&rounds) && (32..=2000).contains(&frames));
+        let supported = self.device.features().contains(Features::TIMESTAMP_QUERY);
+        let mut trials = vec![];
+        // One full warmup for the suite. Rotate order across rounds.
+        self.bench(2, warmup).await;
+        let mut cases = vec![
+            ("sync2", 2, true, false),
+            ("sync32", 32, true, false),
+            ("empty2", 2, false, false),
+        ];
+        if supported {
+            cases.extend([("gpu2", 2, true, true), ("gpu32", 32, true, true)]);
+        }
+        for round in 0..rounds {
+            for &(name, batch, draw, timing) in &cases {
+                let mut trial = self.trial(frames, 0, batch, draw, timing).await;
+                trial["case"] = json!(name);
+                trial["round"] = json!(round + 1);
+                trials.push(trial);
+            }
+            cases.rotate_left(1);
+        }
+        json!({"trials":trials,"suite_warmup_ms":warmup,"timestamp_supported":supported})
+    }
+
+    async fn trial(
+        &self,
+        frames: u32,
+        warmup_ms: u32,
+        batch: u32,
+        draw: bool,
+        timing: bool,
+    ) -> Value {
         assert!(frames > 0 && frames <= 100_000 && warmup_ms <= 120_000);
         let target = self.target();
         let view = target.create_view(&Default::default());
         let fence = self.staging(4);
         let mut rows = Vec::with_capacity(frames as usize);
+        let timer = timing.then(|| timing::Timings::new(self, frames.max(batch)));
         let warm = Instant::now();
         let mut warm_frames = 0;
         let elapsed = loop {
             let measuring = warm_frames > 0 && ms(warm) >= warmup_ms as f64;
             let start = Instant::now();
-            let count = if measuring { frames } else { 2 };
+            let count = if measuring { frames } else { batch };
             for tick in 0..count {
                 let end_pair = tick % 2 == 1 || tick + 1 == count;
                 let t = Instant::now();
-                let mut enc = self.encode(tick, &view);
+                let mut enc = if draw {
+                    self.encode_timed(tick, &view, timer.as_ref().map(|q| &q.queries))
+                } else {
+                    self.device.create_command_encoder(&Default::default())
+                };
+                if let Some(q) = &timer {
+                    q.resolve(&mut enc, tick);
+                }
                 // Last submission in each pair copies one color sample to a reusable
                 // staging buffer. Mapping it waits for completion on both platforms.
                 if end_pair {
@@ -83,7 +128,8 @@ impl Scene {
                 let t = Instant::now();
                 self.queue.submit([command]);
                 let submit = ms(t);
-                let wait = if end_pair {
+                // Keep the same number of copies and submits at every batch size.
+                let wait = if (tick + 1).is_multiple_of(batch) || tick + 1 == count {
                     let t = Instant::now();
                     self.mapped(&fence).await;
                     fence.unmap();
@@ -100,9 +146,14 @@ impl Scene {
             }
             warm_frames += count;
         };
-        json!({"gpu":self.info,"frames":frames,"elapsed_ms":elapsed,"fps":1000.*frames as f64/elapsed,
- "warmup_ms":warmup_ms,"warmup_frames":warm_frames,"frames_per_batch":2,"submits":frames,
- "timestamp_enabled":false,"width":self.size.width,"height":self.size.height,"draws":100,"triangles":1200,"rows":rows})
+        let gpu_ms = if let Some(q) = timer {
+            Some(q.read(self).await)
+        } else {
+            None
+        };
+        json!({"gpu_ms":gpu_ms,"gpu":self.info,"frames":frames,"elapsed_ms":elapsed,"fps":1000.*frames as f64/elapsed,
+ "warmup_ms":warmup_ms,"warmup_frames":warm_frames,"frames_per_batch":batch,"submits":frames,
+ "timestamp_enabled":timing,"width":self.size.width,"height":self.size.height,"draws":if draw{100}else{0},"triangles":if draw{1200}else{0},"rows":rows})
     }
 }
 

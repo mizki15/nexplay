@@ -1,6 +1,7 @@
 mod bench;
 mod display;
 mod replay;
+mod timing;
 pub use bench::TICKS;
 use glam::{Mat4, Vec3};
 pub use replay::Replay;
@@ -51,6 +52,14 @@ impl Scene {
         Self::at(instance, surface, H).await
     }
     pub async fn at(instance: &Instance, surface: Option<&Surface<'_>>, height: u32) -> Self {
+        Self::create(instance, surface, height, false).await
+    }
+    pub async fn create(
+        instance: &Instance,
+        surface: Option<&Surface<'_>>,
+        height: u32,
+        timing: bool,
+    ) -> Self {
         let size = resolution(height);
         let adapter = instance
             .request_adapter(&RequestAdapterOptions {
@@ -63,8 +72,19 @@ impl Scene {
         let a = adapter.get_info();
         let info = serde_json::json!({"backend":format!("{:?}",a.backend),"adapter":a.name,
  "driver":a.driver,"timestamp_supported":adapter.features().contains(Features::TIMESTAMP_QUERY)});
+        let required_features = if timing {
+            adapter.features() & Features::TIMESTAMP_QUERY
+        } else {
+            Features::empty()
+        };
         let (device, queue) = adapter
-            .request_device(&DeviceDescriptor::default(), None)
+            .request_device(
+                &DeviceDescriptor {
+                    required_features,
+                    ..Default::default()
+                },
+                None,
+            )
             .await
             .unwrap();
         if let Some(s) = surface {
@@ -137,6 +157,14 @@ impl Scene {
     }
 
     fn encode(&self, tick: u32, view: &TextureView) -> CommandEncoder {
+        self.encode_timed(tick, view, None)
+    }
+    fn encode_timed(
+        &self,
+        tick: u32,
+        view: &TextureView,
+        query: Option<&QuerySet>,
+    ) -> CommandEncoder {
         let angle = 0.62 + (tick % 3600) as f32 * std::f32::consts::TAU / 3600.;
         let eye = Vec3::new(14. * angle.sin(), 11., 14. * angle.cos());
         let vp = Mat4::perspective_rh(45f32.to_radians(), W as f32 / H as f32, 0.1, 60.)
@@ -146,6 +174,11 @@ impl Scene {
         let mut encoder = self.device.create_command_encoder(&Default::default());
         {
             let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
+                timestamp_writes: query.map(|query_set| RenderPassTimestampWrites {
+                    query_set,
+                    beginning_of_pass_write_index: Some(0),
+                    end_of_pass_write_index: Some(1),
+                }),
                 color_attachments: &[Some(RenderPassColorAttachment {
                     view,
                     resolve_target: None,
@@ -224,6 +257,9 @@ mod web {
     pub struct Viewer(pub(crate) Scene, pub(crate) Surface<'static>);
     #[wasm_bindgen]
     impl Viewer {
+        pub async fn diagnose(&self, frames: u32, warmup: u32, rounds: u32) -> String {
+            self.0.diagnose(frames, warmup, rounds).await.to_string()
+        }
         pub async fn capture(&self, tick: u32) -> Vec<u8> {
             self.0.capture(tick).await
         }
@@ -231,11 +267,14 @@ mod web {
             self.0.bench(frames, warmup_ms).await.to_string()
         }
         #[wasm_bindgen]
-        pub async fn open(canvas: web_sys::HtmlCanvasElement, height: u32) -> Viewer {
+        pub async fn open(canvas: web_sys::HtmlCanvasElement, height: u32, timing: bool) -> Viewer {
             console_error_panic_hook::set_once();
             let i = instance();
             let surface = i.create_surface(SurfaceTarget::Canvas(canvas)).unwrap();
-            Viewer(Scene::at(&i, Some(&surface), height).await, surface)
+            Viewer(
+                Scene::create(&i, Some(&surface), height, timing).await,
+                surface,
+            )
         }
         pub fn draw(&self, tick: u32) {
             self.0.present(&self.1, tick);
