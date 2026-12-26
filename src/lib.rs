@@ -1,3 +1,5 @@
+mod bench;
+pub use bench::TICKS;
 use glam::{Mat4, Vec3};
 use wgpu::{util::DeviceExt, *};
 
@@ -196,6 +198,12 @@ mod web {
     pub struct Viewer(Scene, Surface<'static>);
     #[wasm_bindgen]
     impl Viewer {
+        pub async fn capture(&self, tick: u32) -> Vec<u8> {
+            self.0.capture(tick).await
+        }
+        pub async fn bench(&self, frames: u32, warmup_ms: u32) -> String {
+            self.0.bench(frames, warmup_ms).await.to_string()
+        }
         #[wasm_bindgen]
         pub async fn open(canvas: web_sys::HtmlCanvasElement) -> Viewer {
             console_error_panic_hook::set_once();

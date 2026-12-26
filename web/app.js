@@ -1,11 +1,29 @@
 import init, { Viewer } from "./pkg/nexplay.js";
 const status = document.querySelector("pre");
 const button = document.querySelector("button");
+const params = new URLSearchParams(location.search);
+const token = params.get("run");
+async function send(name, body) {
+  const r = await fetch(`/result/${token}/${name}`, {method: "POST", body});
+  if (!r.ok) throw Error("Failed to save " + name);
+}
 
 async function main() {
   if (!navigator.gpu) throw Error("WebGPU が利用できません。localhost と GPU 設定を確認してください。");
   await init();
   const viewer = await Viewer.open(document.querySelector("canvas"));
+  if (token) {
+    const adapter = await navigator.gpu.requestAdapter({powerPreference:"high-performance"});
+    const {vendor, architecture, description, device, isFallbackAdapter} = adapter.info;
+    if (isFallbackAdapter) throw Error("Software adapter");
+    viewer.draw(0);
+    for (const tick of [0,600,1800]) await send(tick + ".bgra", await viewer.capture(tick));
+    const result = JSON.parse(await viewer.bench(+params.get("frames"), +params.get("warmup")));
+    result.browser = navigator.userAgent;
+    result.adapter_probe = {vendor, architecture, description, device, isFallbackAdapter};
+    await send("run.json", JSON.stringify(result));
+    return;
+  }
   status.textContent = "";
   let running = true, tick = 0;
   function animate() {
@@ -19,4 +37,7 @@ async function main() {
   };
   animate();
 }
-main().catch(error => status.textContent = String(error));
+main().catch(error => {
+  status.textContent = String(error);
+  if (token) send("error.txt", String(error));
+});
