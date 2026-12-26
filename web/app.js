@@ -13,7 +13,13 @@ async function main() {
   await init();
   const height = Number(params.get("height") || 720);
   const rounds = token ? Number(params.get("diagnostic")) : 0;
-  const viewer = await Viewer.open(document.querySelector("canvas"), height, rounds > 0);
+  const preview = document.querySelector("canvas");
+  if (!token) {
+    preview.width = height * 16 / 9;
+    preview.height = height;
+    preview.ondblclick = () => preview.requestFullscreen();
+  }
+  const viewer = await Viewer.open(preview, height, rounds > 0);
   if (token) {
     const adapter = await navigator.gpu.requestAdapter({powerPreference:"high-performance"});
     const {vendor, architecture, description, device, isFallbackAdapter} = adapter.info;
@@ -58,7 +64,7 @@ async function main() {
     await send("run.json", JSON.stringify(result));
     return;
   }
-  status.textContent = "";
+  status.textContent = "ダブルクリックで全画面表示　 /　 Escで解除";
   document.querySelector("output").textContent = (height*16/9) + " × " + height + " / 100 draws";
   let running = true, tick = 0;
   function animate() {

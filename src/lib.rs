@@ -52,13 +52,14 @@ impl Scene {
         Self::at(instance, surface, H).await
     }
     pub async fn at(instance: &Instance, surface: Option<&Surface<'_>>, height: u32) -> Self {
-        Self::create(instance, surface, height, false).await
+        Self::create(instance, surface, height, false, H).await
     }
     pub async fn create(
         instance: &Instance,
         surface: Option<&Surface<'_>>,
         height: u32,
         timing: bool,
+        output_height: u32,
     ) -> Self {
         let size = resolution(height);
         let adapter = instance
@@ -88,7 +89,10 @@ impl Scene {
             .await
             .unwrap();
         if let Some(s) = surface {
-            let mut cfg = s.get_default_config(&adapter, W, H).unwrap();
+            let out = resolution(output_height);
+            let mut cfg = s
+                .get_default_config(&adapter, out.width, out.height)
+                .unwrap();
             cfg.format = COLOR;
             cfg.present_mode = PresentMode::Fifo;
             s.configure(&device, &cfg);
@@ -270,9 +274,10 @@ mod web {
         pub async fn open(canvas: web_sys::HtmlCanvasElement, height: u32, timing: bool) -> Viewer {
             console_error_panic_hook::set_once();
             let i = instance();
+            let output_height = canvas.height();
             let surface = i.create_surface(SurfaceTarget::Canvas(canvas)).unwrap();
             Viewer(
-                Scene::create(&i, Some(&surface), height, timing).await,
+                Scene::create(&i, Some(&surface), height, timing, output_height).await,
                 surface,
             )
         }

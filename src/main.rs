@@ -13,6 +13,7 @@ struct App {
     state: Option<(Arc<Window>, wgpu::Surface<'static>, Scene)>,
     tick: u32,
     height: u32,
+    full_size: bool,
     replay: Option<(Replay, std::path::PathBuf)>,
 }
 
@@ -21,19 +22,27 @@ impl ApplicationHandler for App {
         if self.state.is_some() {
             return;
         }
+        let out = resolution(if self.full_size { self.height } else { H });
         let window = Arc::new(
             events
                 .create_window(
                     Window::default_attributes()
                         .with_title("NEXPLAY  /  S1   •   Native")
+                        .with_decorations(!self.full_size)
                         .with_resizable(false)
-                        .with_inner_size(PhysicalSize::new(W, H)),
+                        .with_inner_size(PhysicalSize::new(out.width, out.height)),
                 )
                 .unwrap(),
         );
         let i = instance();
         let surface = i.create_surface(window.clone()).unwrap();
-        let scene = pollster::block_on(Scene::at(&i, Some(&surface), self.height));
+        let scene = pollster::block_on(Scene::create(
+            &i,
+            Some(&surface),
+            self.height,
+            false,
+            out.height,
+        ));
         println!("{}", scene.info());
         window.focus_window();
         window.request_redraw();
@@ -42,6 +51,12 @@ impl ApplicationHandler for App {
     fn window_event(&mut self, events: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
         match event {
             WindowEvent::CloseRequested => events.exit(),
+            WindowEvent::KeyboardInput { event, .. }
+                if event.logical_key
+                    == winit::keyboard::Key::Named(winit::keyboard::NamedKey::Escape) =>
+            {
+                events.exit()
+            }
             WindowEvent::RedrawRequested => {
                 let (w, s, scene) = self.state.as_ref().unwrap();
                 if let Some((replay, out)) = &mut self.replay {
@@ -72,7 +87,7 @@ fn main() {
         let warm = args.next().unwrap().parse().unwrap();
         let rounds = args.next().unwrap().parse().unwrap();
         pollster::block_on(async {
-            let scene = Scene::create(&instance(), None, height, true).await;
+            let scene = Scene::create(&instance(), None, height, true, H).await;
             let result = scene.diagnose(frames, warm, rounds).await;
             std::fs::write(file, result.to_string()).unwrap();
         });
@@ -107,6 +122,7 @@ fn main() {
         .unwrap()
         .run_app(&mut App {
             height,
+            full_size: mode.as_deref() == Some("--full-size"),
             replay,
             ..Default::default()
         })
