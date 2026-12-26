@@ -12,6 +12,7 @@ def read(path):
 
 def report(base):
     env = read(base / "environment.json")
+    env.setdefault("height",720)
     result = read(base / "summary.json")
     runs = result["runs"]
     if len(runs) != env["rounds"]:
@@ -51,7 +52,7 @@ def report(base):
     td:first-child,th:first-child{{text-align:left}} summary{{cursor:pointer}} img{{width:100%;display:block}}
     @media(max-width:620px){{div{{grid-template-columns:1fr}}}}
     </style><b>NEXPLAY　 /　 S1　·　M1</b><h1>オフスクリーン描画の比較</h1>
-    <p>1280 × 720　·　100 draws　·　各 {env['frames']:,} フレーム × {len(runs)} 回　·　準備運転 {env['warmup_ms']/1000:g} 秒</p>
+    <p>{env['height']*16//9} × {env['height']}　·　100 draws　·　各 {env['frames']:,} フレーム × {len(runs)} 回　·　準備運転 {env['warmup_ms']/1000:g} 秒</p>
     <div>{''.join(cards)}</div>
     <h3>処理速度の中央値比　A / C = {result['A_over_C']:.2f} 倍</h3>
     <p>画面への表示を省き、2フレームごとに1画素を読み戻して完了を待ちました。

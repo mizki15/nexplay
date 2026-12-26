@@ -11,7 +11,8 @@ async function send(name, body) {
 async function main() {
   if (!navigator.gpu) throw Error("WebGPU が利用できません。localhost と GPU 設定を確認してください。");
   await init();
-  const viewer = await Viewer.open(document.querySelector("canvas"));
+  const height = Number(params.get("height") || 720);
+  const viewer = await Viewer.open(document.querySelector("canvas"), height);
   if (token) {
     const adapter = await navigator.gpu.requestAdapter({powerPreference:"high-performance"});
     const {vendor, architecture, description, device, isFallbackAdapter} = adapter.info;
@@ -25,6 +26,7 @@ async function main() {
     return;
   }
   status.textContent = "";
+  document.querySelector("output").textContent = (height*16/9) + " × " + height + " / 100 draws";
   let running = true, tick = 0;
   function animate() {
     if (running) viewer.draw(tick++);

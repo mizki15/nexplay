@@ -12,6 +12,7 @@ use winit::{
 struct App {
     state: Option<(Arc<Window>, wgpu::Surface<'static>, Scene)>,
     tick: u32,
+    height: u32,
 }
 
 impl ApplicationHandler for App {
@@ -31,7 +32,7 @@ impl ApplicationHandler for App {
         );
         let i = instance();
         let surface = i.create_surface(window.clone()).unwrap();
-        let scene = pollster::block_on(Scene::new(&i, Some(&surface)));
+        let scene = pollster::block_on(Scene::at(&i, Some(&surface), self.height));
         println!("{}", scene.info());
         window.request_redraw();
         self.state = Some((window, surface, scene));
@@ -51,13 +52,14 @@ impl ApplicationHandler for App {
 }
 fn main() {
     let mut args = std::env::args().skip(1);
+    let height = std::env::var("NEXPLAY_HEIGHT").map_or(H, |v| v.parse().unwrap());
     if args.next().as_deref() == Some("--bench") {
         let dir = std::path::PathBuf::from(args.next().expect("output directory"));
         let frames = args.next().unwrap().parse().unwrap();
         let warmup = args.next().unwrap().parse().unwrap();
         std::fs::create_dir_all(&dir).unwrap();
         pollster::block_on(async {
-            let scene = Scene::new(&instance(), None).await;
+            let scene = Scene::at(&instance(), None, height).await;
             for tick in TICKS {
                 std::fs::write(dir.join(format!("{tick}.bgra")), scene.capture(tick).await)
                     .unwrap();
@@ -70,6 +72,9 @@ fn main() {
     }
     EventLoop::new()
         .unwrap()
-        .run_app(&mut App::default())
+        .run_app(&mut App {
+            height,
+            ..Default::default()
+        })
         .unwrap();
 }

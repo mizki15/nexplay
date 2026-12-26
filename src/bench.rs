@@ -13,6 +13,7 @@ impl Scene {
     fn target(&self) -> Texture {
         texture(
             &self.device,
+            self.size,
             COLOR,
             TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
         )
@@ -37,9 +38,9 @@ impl Scene {
 
     pub async fn capture(&self, tick: u32) -> Vec<u8> {
         let target = self.target();
-        let b = self.staging((W * H * 4) as u64);
+        let b = self.staging((self.size.width * self.size.height * 4) as u64);
         let mut enc = self.encode(tick, &target.create_view(&Default::default()));
-        copy(&mut enc, &target, &b, SIZE);
+        copy(&mut enc, &target, &b, self.size);
         self.queue.submit([enc.finish()]);
         self.mapped(&b).await;
         let pixels = b.slice(..).get_mapped_range().to_vec();
@@ -101,7 +102,7 @@ impl Scene {
         };
         json!({"gpu":self.info,"frames":frames,"elapsed_ms":elapsed,"fps":1000.*frames as f64/elapsed,
  "warmup_ms":warmup_ms,"warmup_frames":warm_frames,"frames_per_batch":2,"submits":frames,
- "timestamp_enabled":false,"width":W,"height":H,"draws":100,"triangles":1200,"rows":rows})
+ "timestamp_enabled":false,"width":self.size.width,"height":self.size.height,"draws":100,"triangles":1200,"rows":rows})
     }
 }
 
@@ -112,7 +113,7 @@ fn copy(enc: &mut CommandEncoder, target: &Texture, b: &Buffer, size: Extent3d) 
             buffer: b,
             layout: TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: (size.height > 1).then_some(W * 4),
+                bytes_per_row: (size.height > 1).then_some(size.width * 4),
                 rows_per_image: None,
             },
         },

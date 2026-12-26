@@ -1,15 +1,22 @@
 mod bench;
+mod display;
 pub use bench::TICKS;
 use glam::{Mat4, Vec3};
 use wgpu::{util::DeviceExt, *};
 
 pub const W: u32 = 1280;
 pub const H: u32 = 720;
-const SIZE: Extent3d = Extent3d {
-    width: W,
-    height: H,
-    depth_or_array_layers: 1,
-};
+pub fn resolution(height: u32) -> Extent3d {
+    assert!(
+        matches!(height, 720 | 1080 | 2160),
+        "expected 720, 1080 or 2160"
+    );
+    Extent3d {
+        width: height * 16 / 9,
+        height,
+        depth_or_array_layers: 1,
+    }
+}
 const COLOR: TextureFormat = TextureFormat::Bgra8Unorm;
 const DEPTH: TextureFormat = TextureFormat::Depth24Plus;
 const INDICES: [u16; 36] = [
@@ -18,6 +25,7 @@ const INDICES: [u16; 36] = [
 ];
 
 pub struct Scene {
+    display: Option<display::Display>,
     device: Device,
     queue: Queue,
     pipeline: RenderPipeline,
@@ -25,6 +33,7 @@ pub struct Scene {
     camera: Buffer,
     group: BindGroup,
     depth: TextureView,
+    size: Extent3d,
     info: serde_json::Value,
 }
 
@@ -37,6 +46,10 @@ pub fn instance() -> Instance {
 
 impl Scene {
     pub async fn new(instance: &Instance, surface: Option<&Surface<'_>>) -> Self {
+        Self::at(instance, surface, H).await
+    }
+    pub async fn at(instance: &Instance, surface: Option<&Surface<'_>>, height: u32) -> Self {
+        let size = resolution(height);
         let adapter = instance
             .request_adapter(&RequestAdapterOptions {
                 power_preference: PowerPreference::HighPerformance,
@@ -105,9 +118,10 @@ impl Scene {
                 resource: camera.as_entire_binding(),
             }],
         });
-        let depth = texture(&device, DEPTH, TextureUsages::RENDER_ATTACHMENT)
+        let depth = texture(&device, size, DEPTH, TextureUsages::RENDER_ATTACHMENT)
             .create_view(&Default::default());
         Self {
+            display: surface.map(|_| display::Display::new(&device, size)),
             device,
             queue,
             pipeline,
@@ -115,6 +129,7 @@ impl Scene {
             camera,
             group,
             depth,
+            size,
             info,
         }
     }
@@ -169,7 +184,10 @@ impl Scene {
             Err(e) => panic!("{e}"),
         };
         let view = frame.texture.create_view(&Default::default());
-        self.queue.submit([self.encode(tick, &view).finish()]);
+        let display = self.display.as_ref().unwrap();
+        let mut enc = self.encode(tick, &display.view);
+        display.blit(&mut enc, &view);
+        self.queue.submit([enc.finish()]);
         frame.present();
     }
     pub fn info(&self) -> &serde_json::Value {
@@ -177,10 +195,15 @@ impl Scene {
     }
 }
 
-fn texture(device: &Device, format: TextureFormat, usage: TextureUsages) -> Texture {
+fn texture(
+    device: &Device,
+    size: Extent3d,
+    format: TextureFormat,
+    usage: TextureUsages,
+) -> Texture {
     device.create_texture(&TextureDescriptor {
         label: None,
-        size: SIZE,
+        size,
         mip_level_count: 1,
         sample_count: 1,
         dimension: TextureDimension::D2,
@@ -205,11 +228,11 @@ mod web {
             self.0.bench(frames, warmup_ms).await.to_string()
         }
         #[wasm_bindgen]
-        pub async fn open(canvas: web_sys::HtmlCanvasElement) -> Viewer {
+        pub async fn open(canvas: web_sys::HtmlCanvasElement, height: u32) -> Viewer {
             console_error_panic_hook::set_once();
             let i = instance();
             let surface = i.create_surface(SurfaceTarget::Canvas(canvas)).unwrap();
-            Viewer(Scene::new(&i, Some(&surface)).await, surface)
+            Viewer(Scene::at(&i, Some(&surface), height).await, surface)
         }
         pub fn draw(&self, tick: u32) {
             self.0.present(&self.1, tick)

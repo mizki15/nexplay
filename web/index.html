@@ -7,12 +7,12 @@
 body{background:#050915;color:#e9f3ff;font:15px system-ui;margin:5vh auto;width:min(92vw,1280px)}
 header,footer{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
 b{letter-spacing:.18em;font-size:20px}span{color:#60edda}canvas{width:100%;display:block;margin:22px 0;border:1px solid #23324b;border-radius:12px}
-button{background:#68efdc;color:#051526;font:inherit;border:none;border-radius:6px;padding:8px 18px;cursor:pointer}
+a{color:#68efdc}button{background:#68efdc;color:#051526;font:inherit;border:none;border-radius:6px;padding:8px 18px;cursor:pointer}
 footer{color:#a7bdd7;font:14px monospace}pre{white-space:pre-wrap}
 </style>
 <header><b>NEXPLAY</b><span>WEBGPU　 /　 S1</span></header>
 <canvas width="1280" height="720"></canvas>
-<footer>1280 × 720　 /　 100 draws　 /　 1,200 triangles<button disabled>一時停止</button></footer>
+<footer><nav><a href="?height=720">720p</a>　<a href="?height=1080">1080p</a>　<a href="?height=2160">4K</a></nav><output></output><button disabled>一時停止</button></footer>
 <pre>WebGPU を初期化しています…</pre>
 <script type="module" src="./app.js"></script>
 </html>

@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run_browser(chrome, dest, frames, warmup):
+def run_browser(chrome, dest, frames, warmup, height=720):
     token = secrets.token_hex(20)
     done = threading.Event()
 
@@ -23,7 +23,7 @@ def run_browser(chrome, dest, frames, warmup):
             length = int(self.headers.get("Content-Length", "0"))
             if (self.path != f"/result/{token}/{name}"
                     or name not in ("0.bgra", "600.bgra", "1800.bgra", "run.json", "error.txt")
-                    or not 0 < length <= 10_000_000):
+                    or not 0 < length <= 34_000_000):
                 self.send_error(400)
                 return
             (dest / name).write_bytes(self.rfile.read(length))
@@ -34,7 +34,7 @@ def run_browser(chrome, dest, frames, warmup):
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        url = f"http://127.0.0.1:{server.server_port}/?run={token}&frames={frames}&warmup={warmup}"
+        url = f"http://127.0.0.1:{server.server_port}/?run={token}&frames={frames}&warmup={warmup}&height={height}"
         cmd = [chrome, "--headless=new", "--enable-gpu", "--no-first-run",
                "--no-default-browser-check", f"--user-data-dir={ROOT / '.tools/chrome-test'}", url]
         with (dest / "chrome.log").open("wb") as log:

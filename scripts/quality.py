@@ -21,13 +21,13 @@ def compare(a, b):
                 passed=bool(ssim >= .99 and rmse <= 3 and x.std() > 1 and y.std() > 1))
 
 
-def check(root):
+def check(root,height=720):
     metrics = {}
     for tick in [0, 600, 1800]:
         pair = []
         for mode in "AC":
             path = root / mode / f"{tick}.bgra"
-            rgb = Image.frombytes("RGBA", (1280, 720), path.read_bytes(), "raw", "BGRA").convert("RGB")
+            rgb = Image.frombytes("RGBA", (height*16//9, height), path.read_bytes(), "raw", "BGRA").convert("RGB")
             rgb.save(path.with_suffix(".png"))
             pair.append(np.asarray(rgb))
         a, b = pair
