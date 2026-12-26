@@ -2,6 +2,7 @@ import argparse
 import csv
 import hashlib
 import json
+import os
 import random
 import statistics
 import subprocess
@@ -51,9 +52,11 @@ def main():
     base = ROOT / "results" / datetime.now().strftime("%Y%m%d-%H%M%S")
     base.mkdir(parents=True)
     print(base, flush=True)
+    os.environ["NEXPLAY_BROWSER"] = str(Path(args.chrome).resolve(strict=True))
     env = json.loads(output("powershell.exe", "-NoProfile", "-Command",
         """[Console]::OutputEncoding=[Text.Encoding]::UTF8
-        @{cpu=Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores
+        @{chrome_version=(Get-Item -LiteralPath $env:NEXPLAY_BROWSER).VersionInfo.ProductVersion
+          cpu=Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores
           gpu=Get-CimInstance Win32_VideoController | Select-Object Name,DriverVersion,CurrentRefreshRate
           os=Get-CimInstance Win32_OperatingSystem | Select-Object BuildNumber,TotalVisibleMemorySize
           power=powercfg /getactivescheme} | ConvertTo-Json"""))
