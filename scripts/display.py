@@ -27,7 +27,7 @@ def summarize(dest, height):
             writer.writerow([tick, t1, t1-t0, gap])
     times.sort()
     data.update(fps=len(times)*1000/sum(times), intervals=len(times),
-                skipped_ticks=skipped, valid=data["unfocused"] == 0,
+                skipped_ticks=skipped, max_ms=times[-1], valid=data["unfocused"] == 0,
                 p95_ms=times[ceil(len(times)*.95)-1], p99_ms=times[ceil(len(times)*.99)-1])
     save(dest / "summary.json", data)
     return data
@@ -36,6 +36,7 @@ def summarize(dest, height):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--quick", action="store_true")
+    p.add_argument("--mode",choices=["A","C"],help="repeat a single runtime")
     p.add_argument("--height", nargs="+", type=int, choices=[720,1080,2160], default=[720,1080,2160])
     p.add_argument("--chrome", default=r"C:\Program Files\Google\Chrome\Application\chrome.exe")
     args = p.parse_args()
@@ -44,7 +45,7 @@ def main():
     print(base, flush=True)
     results = {"commit": output("git","rev-parse","HEAD"), "runs":{}}
     for i,height in enumerate(args.height):
-        for mode in ("AC" if i%2 == 0 else "CA"):
+        for mode in (args.mode or ("AC" if i%2 == 0 else "CA")):
             key = f"{height}-{mode}"
             dest = base / key
             dest.mkdir(parents=True)

@@ -13,13 +13,14 @@ def render(base):
                 "ネイティブはFIFO、ChromeはrequestAnimationFrameを使い、"
                 "アプリが表示処理から戻った時刻の間隔を集計しました。"
                 "モニターが実際に表示した枚数は未測定です。")
-        heads = ["描画サイズ", "環境", "fps", "P95 (ms)", "P99 (ms)", "飛ばしたtick", "状態"]
+        heads = ["描画サイズ", "環境", "fps", "P95 (ms)", "P99 (ms)", "最長 (ms)", "飛ばしたtick", "状態"]
         for key,r in sorted(data["runs"].items(),key=lambda x:(x[1]["height"],x[0])):
             label = "DX12" if key.endswith("A") else "Chrome"
             state = "有効" if r["valid"] else "無効（非アクティブ）"
+            longest = f"{r['max_ms']:.1f}" if "max_ms" in r else "—"
             content.append((f"{key}/frames.csv", [
                 f"{r['width']} × {r['height']}",label,f"{r['fps']:.2f}",f"{r['p95_ms']:.2f}",
-                f"{r['p99_ms']:.2f}",str(r["skipped_ticks"]),state]))
+                f"{r['p99_ms']:.2f}",longest,str(r["skipped_ticks"]),state]))
         r = next(iter(data["runs"].values()))
         detail = (f"各条件 {r['duration_ms']/1000:g} 秒間の計測。カメラは毎秒60 tick進みます。"
                   "飛ばしたtickがある場合は描画した時系列が異なります。"

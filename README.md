@@ -39,6 +39,7 @@ $env:NEXPLAY_HEIGHT = "1080"  # 720 / 1080 / 2160
 ```powershell
 python scripts/display.py
 python scripts/display.py --height 1080 2160 --quick
+python scripts/display.py --mode C --height 720 2160  # Chromeのみ再測定
 ```
 
 通常は720p、1080p、2160pの各条件でネイティブ版とChrome版を1回ずつ測ります。各20秒準備、60秒計測で計約8分です。短縮版は各1秒準備、3秒計測です。ウィンドウが順に開くので、同一モニターで画面を隠さず、操作せずに待ってください。フォーカスが外れた試行は無効と記録します。再試行は別のフォルダーに残ります。
