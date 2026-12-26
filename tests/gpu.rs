@@ -22,3 +22,23 @@ fn replay_and_partial_batch() {
         assert!(rows[2][2].as_f64().unwrap() > 0.);
     });
 }
+
+#[test]
+#[ignore = "requires a DX12 adapter"]
+fn timestamp_readback_and_resolution() {
+    pollster::block_on(async {
+        let scene = Scene::create(&instance(), None, 1080, true, H).await;
+        let data = scene.diagnose(33, 0, 1).await;
+        for run in data["trials"].as_array().unwrap() {
+            assert_eq!(run["width"], 1920);
+            assert_eq!(run["rows"].as_array().unwrap().len(), 33);
+            if run["timestamp_enabled"] == true {
+                let gpu = run["gpu_ms"].as_array().unwrap();
+                assert_eq!(gpu.len(), 33);
+                assert!(gpu.iter().any(|t| t.as_f64().unwrap() > 0.0));
+            }
+        }
+        let large = Scene::at(&instance(), None, 2160).await;
+        assert_eq!(large.capture(600).await.len(), 3840 * 2160 * 4);
+    });
+}
