@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run_browser(chrome, dest, frames, warmup, height=720):
+def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic=False):
     token = secrets.token_hex(20)
     done = threading.Event()
 
@@ -34,9 +34,13 @@ def run_browser(chrome, dest, frames, warmup, height=720):
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
-        url = f"http://127.0.0.1:{server.server_port}/?run={token}&frames={frames}&warmup={warmup}&height={height}"
-        cmd = [chrome, "--headless=new", "--enable-gpu", "--no-first-run",
+        url = f"http://127.0.0.1:{server.server_port}/?run={token}&frames={frames}&warmup={warmup}&height={height}&duration={duration}&diagnostic={int(diagnostic)}"
+        cmd = [chrome, "--enable-gpu", "--no-first-run",
                "--no-default-browser-check", f"--user-data-dir={ROOT / '.tools/chrome-test'}", url]
+        if duration:
+            cmd[-1:] = ["--start-maximized", "--app=" + url]
+        else:
+            cmd.insert(1,"--headless=new")
         with (dest / "chrome.log").open("wb") as log:
             proc = subprocess.Popen(cmd, stderr=log)
             try:

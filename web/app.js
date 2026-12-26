@@ -1,4 +1,4 @@
-import init, { Viewer } from "./pkg/nexplay.js";
+import init, { Viewer, Replay } from "./pkg/nexplay.js";
 const status = document.querySelector("pre");
 const button = document.querySelector("button");
 const params = new URLSearchParams(location.search);
@@ -18,6 +18,31 @@ async function main() {
     const {vendor, architecture, description, device, isFallbackAdapter} = adapter.info;
     if (isFallbackAdapter) throw Error("Software adapter");
     viewer.draw(0);
+    const duration = Number(params.get("duration"));
+    if (duration) {
+      document.body.classList.add("replay");
+      status.textContent = "表示計測中　" + height + "p　 /　" + duration/1000 + " 秒";
+      const replay = Replay.begin(+params.get("warmup"), duration);
+      const canvas = document.querySelector("canvas");
+      canvas.style.width = (1280 / devicePixelRatio) + "px";
+      const result = await new Promise((resolve,reject) => {
+        function frame() {
+          try {
+            const active = !document.hidden && document.hasFocus();
+            const report = replay.step(viewer,active);
+            if (report) resolve(JSON.parse(report));
+            else requestAnimationFrame(frame);
+          } catch(e) { reject(e); }
+        }
+        requestAnimationFrame(frame);
+      });
+      result.browser = navigator.userAgent;
+      result.adapter_probe = {vendor, architecture, description, device, isFallbackAdapter};
+      result.dpr = devicePixelRatio;
+      result.viewport = [innerWidth,innerHeight];
+      await send("run.json",JSON.stringify(result));
+      return;
+    }
     for (const tick of [0,600,1800]) await send(tick + ".bgra", await viewer.capture(tick));
     const result = JSON.parse(await viewer.bench(+params.get("frames"), +params.get("warmup")));
     result.browser = navigator.userAgent;

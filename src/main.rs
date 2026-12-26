@@ -13,6 +13,7 @@ struct App {
     state: Option<(Arc<Window>, wgpu::Surface<'static>, Scene)>,
     tick: u32,
     height: u32,
+    replay: Option<(Replay, std::path::PathBuf)>,
 }
 
 impl ApplicationHandler for App {
@@ -34,6 +35,7 @@ impl ApplicationHandler for App {
         let surface = i.create_surface(window.clone()).unwrap();
         let scene = pollster::block_on(Scene::at(&i, Some(&surface), self.height));
         println!("{}", scene.info());
+        window.focus_window();
         window.request_redraw();
         self.state = Some((window, surface, scene));
     }
@@ -42,7 +44,17 @@ impl ApplicationHandler for App {
             WindowEvent::CloseRequested => events.exit(),
             WindowEvent::RedrawRequested => {
                 let (w, s, scene) = self.state.as_ref().unwrap();
-                scene.present(s, self.tick);
+                if let Some((replay, out)) = &mut self.replay {
+                    if let Some(result) =
+                        replay.frame(scene, s, w.has_focus() && w.is_minimized() != Some(true))
+                    {
+                        std::fs::write(out, result).unwrap();
+                        events.exit();
+                        return;
+                    }
+                } else {
+                    scene.present(s, self.tick);
+                }
                 self.tick = self.tick.wrapping_add(1);
                 w.request_redraw();
             }
@@ -53,7 +65,8 @@ impl ApplicationHandler for App {
 fn main() {
     let mut args = std::env::args().skip(1);
     let height = std::env::var("NEXPLAY_HEIGHT").map_or(H, |v| v.parse().unwrap());
-    if args.next().as_deref() == Some("--bench") {
+    let mode = args.next();
+    if mode.as_deref() == Some("--bench") {
         let dir = std::path::PathBuf::from(args.next().expect("output directory"));
         let frames = args.next().unwrap().parse().unwrap();
         let warmup = args.next().unwrap().parse().unwrap();
@@ -70,10 +83,19 @@ fn main() {
         });
         return;
     }
+    let replay = if mode.as_deref() == Some("--display") {
+        let out = args.next().unwrap().into();
+        let warm = args.next().unwrap().parse().unwrap();
+        let duration = args.next().unwrap().parse().unwrap();
+        Some((Replay::begin(warm, duration), out))
+    } else {
+        None
+    };
     EventLoop::new()
         .unwrap()
         .run_app(&mut App {
             height,
+            replay,
             ..Default::default()
         })
         .unwrap();

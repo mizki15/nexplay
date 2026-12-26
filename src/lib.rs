@@ -1,7 +1,9 @@
 mod bench;
 mod display;
+mod replay;
 pub use bench::TICKS;
 use glam::{Mat4, Vec3};
+pub use replay::Replay;
 use wgpu::{util::DeviceExt, *};
 
 pub const W: u32 = 1280;
@@ -177,10 +179,10 @@ impl Scene {
         encoder
     }
 
-    pub fn present(&self, s: &Surface<'_>, tick: u32) {
+    pub fn present(&self, s: &Surface<'_>, tick: u32) -> bool {
         let frame = match s.get_current_texture() {
             Ok(f) => f,
-            Err(SurfaceError::Timeout) => return,
+            Err(SurfaceError::Timeout) => return false,
             Err(e) => panic!("{e}"),
         };
         let view = frame.texture.create_view(&Default::default());
@@ -189,6 +191,7 @@ impl Scene {
         display.blit(&mut enc, &view);
         self.queue.submit([enc.finish()]);
         frame.present();
+        true
     }
     pub fn info(&self) -> &serde_json::Value {
         &self.info
@@ -218,7 +221,7 @@ mod web {
     use super::*;
     use wasm_bindgen::prelude::*;
     #[wasm_bindgen]
-    pub struct Viewer(Scene, Surface<'static>);
+    pub struct Viewer(pub(crate) Scene, pub(crate) Surface<'static>);
     #[wasm_bindgen]
     impl Viewer {
         pub async fn capture(&self, tick: u32) -> Vec<u8> {
@@ -235,7 +238,7 @@ mod web {
             Viewer(Scene::at(&i, Some(&surface), height).await, surface)
         }
         pub fn draw(&self, tick: u32) {
-            self.0.present(&self.1, tick)
+            self.0.present(&self.1, tick);
         }
     }
 }
