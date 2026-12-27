@@ -1,6 +1,6 @@
 // Keep all animation scheduling, simulation and GPU calls off the UI thread.
 // The window only reports focus changes and forwards pause/resume commands.
-export function workerView(canvas,height,mode,duration,warmup,button,status){
+export function workerView(canvas,height,mode,duration,warmup,button,status,onReady){
   const worker=new Worker(new URL("./alpine-worker.js",import.meta.url),{type:"module"});
   let interruptions=0;
   const check=()=>{if(document.hidden || !document.hasFocus()) interruptions++;};
@@ -10,6 +10,7 @@ export function workerView(canvas,height,mode,duration,warmup,button,status){
       if(data.error) return reject(Error(data.error));
       if(data.ready){
         if(duration){
+          onReady();
           check();
           window.addEventListener("blur",check);
           document.addEventListener("visibilitychange",check);

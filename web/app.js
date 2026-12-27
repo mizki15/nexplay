@@ -8,6 +8,17 @@ async function send(name, body) {
   if (!r.ok) throw Error("Failed to save " + name);
 }
 
+// Dedicated short positive control only. Never inject a stall into normal runs.
+let controlMs;
+function scheduleControl() {
+  if (!token || params.get("control")!=="1") return;
+  setTimeout(()=>{
+    const start=performance.now();
+    while(performance.now()-start<1000) { /* synthetic UI work */ }
+    controlMs=performance.now()-start;
+  },Number(params.get("warmup"))+1500);
+}
+
 async function main() {
   if (!navigator.gpu) throw Error("WebGPU が利用できません。localhost と GPU 設定を確認してください。");
   const height = Number(params.get("height") || 720);
@@ -39,8 +50,8 @@ async function main() {
         a.href=a.href.replace("height=1080","height="+height);
     }
     const {workerView}=await import("./worker-view.js");
-    const result=await workerView(preview,height,mode,duration,+params.get("warmup"),button,status);
-    if(token) await send("run.json",JSON.stringify(result));
+    const result=await workerView(preview,height,mode,duration,+params.get("warmup"),button,status,scheduleControl);
+    if(token) await send("run.json",JSON.stringify({...result,controlMs}));
     return;
   }
   await init();
@@ -152,6 +163,7 @@ async function main() {
         viewer.alpine(Number(params.get("lodDisplay")));
         status.hidden=true;
       }
+      scheduleControl();
       const result = await new Promise((resolve,reject) => {
         function frame(time) {
           try {
@@ -167,6 +179,7 @@ async function main() {
       });
       result.browser = navigator.userAgent;
       result.adapter_probe = {vendor, architecture, description, device, isFallbackAdapter};
+      result.controlMs=controlMs;
       if (probe) result.probe=await probe.collect();
       result.dpr = devicePixelRatio;
       result.viewport = [innerWidth,innerHeight];

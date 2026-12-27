@@ -28,7 +28,10 @@ def main():
     parser.add_argument("--seconds",type=int,default=90)
     parser.add_argument("--height",nargs="+",type=int,choices=(1080,2160),default=[1080,2160])
     parser.add_argument("--mode",choices=["main","worker","profile"],nargs="+",default=["main","worker"])
+    parser.add_argument("--control",action="store_true",help="Inject a single 1s UI task in a separate short test")
     args=parser.parse_args()
+    if args.control and ("profile" in args.mode or not 5<=args.seconds<=15):
+        parser.error("Use --control with 5-15 seconds and main or worker")
     if not 1<=args.seconds<=120:
         parser.error("Use 1 to 120 seconds")
     base=ROOT/"results"/datetime.now().strftime("pacing-%Y%m%d-%H%M%S")
@@ -40,9 +43,13 @@ def main():
                 dest.mkdir(parents=True)
                 print(dest.name,flush=True)
                 save(dest/"version.json",dict(commit=output("git","rev-parse","HEAD")))
-                run_browser(args.chrome,dest,0,2000,h,args.seconds*1000,lod=4,pacing=mode,trace=mode=="profile")
+                run_browser(args.chrome,dest,0,2000,h,args.seconds*1000,lod=4,pacing=mode,trace=mode=="profile",control=args.control)
                 data=json.loads((dest/"run.json").read_text())
                 s=summary(data,h,args.seconds*1000,mode)
+                if args.control:
+                    if not 1000<=data["controlMs"]<5000:
+                        raise ValueError("UI control missing")
+                    s["control_ms"]=data["controlMs"]
                 save(dest/"summary.json",s)
                 if mode=="profile":
                     from stall_trace import analyze
