@@ -14,7 +14,7 @@ pub fn public_key(der: &[u8]) -> Result<&[u8]> {
         .context("expected Ed25519 public key in DER format")?;
     Ok(public)
 }
-fn verify(der: &[u8], raw: &[u8], sig: &[u8]) -> Result<()> {
+pub(super) fn verify(der: &[u8], raw: &[u8], sig: &[u8]) -> Result<()> {
     super::trust::active(der)?;
     UnparsedPublicKey::new(&ED25519, public_key(der)?)
         .verify(raw, sig)
@@ -39,9 +39,14 @@ pub fn endpoint(value: &str) -> Result<Url> {
 pub fn online(url: &str, key: &Path, ca: Option<&Path>) -> Result<Package> {
     let der = read(key, 44)?;
     let pem = ca.map(|p| read(p, 65536)).transpose()?;
-    download(url, &der, pem.as_deref())
+    download(url, &der, pem.as_deref(), |_, _| Ok(()))
 }
-pub fn download(url: &str, key: &[u8], ca: Option<&[u8]>) -> Result<Package> {
+pub fn download(
+    url: &str,
+    key: &[u8],
+    ca: Option<&[u8]>,
+    check: impl FnOnce(&[u8], &[u8]) -> Result<()>,
+) -> Result<Package> {
     super::trust::active(key)?;
     let url = endpoint(url)?;
     let mut builder = Client::builder()
@@ -82,6 +87,7 @@ pub fn download(url: &str, key: &[u8], ca: Option<&[u8]>) -> Result<Package> {
     let raw = get("manifest.json", MANIFEST)?;
     let sig = get("manifest.sig", 64)?;
     verify(key, &raw, &sig)?;
+    check(&raw, &sig)?;
     super::delivery::cache(&raw, Some(&sig), get)
 }
 pub fn cached(hash: &str, key: &Path) -> Result<Package> {

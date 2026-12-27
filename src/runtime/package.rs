@@ -14,9 +14,9 @@ const ASSETS: [(&str, &str, usize); 2] = [
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Project {
-    game_id: String,
-    game_version: Version,
-    title: String,
+    pub game_id: String,
+    pub game_version: Version,
+    pub title: String,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -37,11 +37,11 @@ struct Asset {
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Manifest {
+pub(super) struct Manifest {
     schema_version: u32,
-    game_id: String,
-    game_version: Version,
-    title: String,
+    pub game_id: String,
+    pub game_version: Version,
+    pub title: String,
     min_runtime: Version,
     abi_version: u32,
     entry: Entry,

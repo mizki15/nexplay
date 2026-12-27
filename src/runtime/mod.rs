@@ -2,6 +2,7 @@
 mod container;
 mod delivery;
 mod guest;
+mod library;
 mod package;
 mod probe;
 mod secure;
@@ -43,14 +44,19 @@ pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
             let id = link
                 .strip_prefix("nexplay://launch/")
                 .context("invalid NEXPLAY link")?;
-            (trust::launch(id)?, &[][..], "signed")
+            (library::launch(id)?, &[][..], "signed")
         }
         ["open", ..] => anyhow::bail!("expected exactly one NEXPLAY link"),
         ["keys", rest @ ..] => {
             trust::manage(rest)?;
             return Ok(None);
         }
-        ["run", "--registered", id, opts @ ..] => (trust::launch(id)?, opts, "signed"),
+        ["run", "--registered", id, opts @ ..] => (library::launch(id)?, opts, "signed"),
+        ["library", rest @ ..] => {
+            library::manage(rest)?;
+            return Ok(None);
+        }
+        ["run", "--installed", id, opts @ ..] => (library::installed(id)?, opts, "signed"),
         ["sandbox-check"] => {
             probe::check()?;
             return Ok(None);

@@ -1,6 +1,6 @@
 //! The launcher resolves an immutable local binding, never remote key material.
 use super::{
-    package::{digest, read, valid_hash, Package},
+    package::{digest, read, valid_hash},
     secure,
 };
 use anyhow::{ensure, Context, Result};
@@ -13,17 +13,17 @@ use std::{
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Binding {
-    url: String,
-    der: Vec<u8>,
-    ca: Option<Vec<u8>>,
+pub(super) struct Binding {
+    pub url: String,
+    pub der: Vec<u8>,
+    pub ca: Option<Vec<u8>>,
 }
-fn root() -> Result<PathBuf> {
+pub(super) fn root() -> Result<PathBuf> {
     let path = PathBuf::from(std::env::var_os("LOCALAPPDATA").context("LOCALAPPDATA")?);
     ensure!(path.is_absolute(), "absolute account directory required");
     Ok(path.join("NEXPLAY/trust-v1"))
 }
-fn revoked(id: &str) -> Result<bool> {
+pub(super) fn revoked(id: &str) -> Result<bool> {
     Ok(root()?.join("revoked").join(id).try_exists()?)
 }
 pub fn active(der: &[u8]) -> Result<()> {
@@ -31,15 +31,11 @@ pub fn active(der: &[u8]) -> Result<()> {
     ensure!(!revoked(&digest(der))?, "publisher key revoked");
     Ok(())
 }
-fn binding(id: &str) -> Result<Binding> {
+pub(super) fn binding(id: &str) -> Result<Binding> {
     ensure!(valid_hash(id), "invalid launch identifier");
     let raw = read(&root()?.join("links").join(id), 300_000).context("unregistered launch link")?;
     ensure!(digest(&raw) == id, "altered launch binding");
     Ok(serde_json::from_slice(&raw)?)
-}
-pub fn launch(id: &str) -> Result<Package> {
-    let b = binding(id)?;
-    secure::download(&b.url, &b.der, b.ca.as_deref())
 }
 fn describe(id: &str, b: &Binding) -> Result<()> {
     let key = digest(&b.der);

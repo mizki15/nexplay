@@ -177,11 +177,15 @@ impl Worker {
             }
         }
     }
-    pub fn start(&mut self) -> Result<()> {
+    pub fn initialize(&mut self) -> Result<()> {
         ensure!(
             self.exchange(vec![], 2)?.is_empty(),
             "unexpected init response"
         );
+        Ok(())
+    }
+    pub fn start(&mut self) -> Result<()> {
+        self.initialize()?;
         println!("worker_pid={}", self.child.id());
         Ok(())
     }
