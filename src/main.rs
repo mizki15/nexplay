@@ -44,7 +44,10 @@ impl ApplicationHandler for App {
             out.height,
         ));
         if self.replay.is_none() {
-            if let Ok(p) = std::env::var("NEXPLAY_VISIBLE") {
+            if let Ok(m) = std::env::var("NEXPLAY_ALPINE") {
+                scene.alpine(m.parse().unwrap());
+                window.set_title("NEXPLAY / Alpine Run");
+            } else if let Ok(p) = std::env::var("NEXPLAY_VISIBLE") {
                 let n = std::env::var("NEXPLAY_OBJECTS").map_or(10000, |v| v.parse().unwrap());
                 let path = std::env::var("NEXPLAY_DRAW_MODE").map_or(2, |v| v.parse().unwrap());
                 let mode = Path::variant(path);
@@ -90,6 +93,18 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let height = std::env::var("NEXPLAY_HEIGHT").map_or(H, |v| v.parse().unwrap());
     let mode = args.next();
+    if mode.as_deref() == Some("--alpine") {
+        let dir = std::path::PathBuf::from(args.next().unwrap());
+        let frames = args.next().unwrap().parse().unwrap();
+        let warm = args.next().unwrap().parse().unwrap();
+        let plan = serde_json::from_slice(&std::fs::read(dir.join("plan.json")).unwrap()).unwrap();
+        pollster::block_on(async {
+            let mut scene = Scene::create(&instance(), None, height, true, H).await;
+            let result = scene.alpine_scan(frames, warm, plan).await;
+            std::fs::write(dir.join("run.json"), result.to_string()).unwrap();
+        });
+        return;
+    }
     if mode.as_deref() == Some("--alpine-images") {
         let dir = std::path::PathBuf::from(args.next().unwrap());
         std::fs::create_dir_all(&dir).unwrap();
@@ -97,7 +112,9 @@ fn main() {
             let mut scene = Scene::at(&instance(), None, height).await;
             for m in 0..3 {
                 scene.alpine(m);
-                for t in [0, 300, 600, 900, 1200, 1500, 1800, 1999] {
+                for t in [
+                    0, 100, 300, 450, 600, 750, 900, 1050, 1200, 1350, 1500, 1650, 1800, 1999,
+                ] {
                     let pixels = scene.capture(t).await;
                     std::fs::write(dir.join(format!("{m}-{t}.bgra")), pixels).unwrap();
                     let ids = scene.tree_ids().await;

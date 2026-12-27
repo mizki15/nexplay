@@ -122,6 +122,22 @@ impl Scene {
         reference
     }
 
+    pub async fn alpine_scan(&mut self, frames: u32, warm: u32, plan: Vec<u32>) -> Value {
+        assert!((32..=2000).contains(&frames) && (1..=18).contains(&plan.len()));
+        self.alpine(2);
+        let triangles = self.world.as_ref().unwrap().triangles;
+        self.trial(32, warm, 32, true, false).await;
+        let timed = self.device.features().contains(Features::TIMESTAMP_QUERY);
+        let mut trials = vec![];
+        for mode in plan {
+            self.alpine(mode);
+            let mut run = self.profile(frames, 32, timed).await;
+            run["mode"] = json!(mode);
+            trials.push(run);
+        }
+        json!({"warmup_ms":warm,"mesh_triangles":triangles,"gpu":self.info,"trials":trials})
+    }
+
     pub async fn cull_scan(&mut self, frames: u32, warm: u32, plan: &[[u32; 3]]) -> Value {
         assert!((32..=2000).contains(&frames) && (1..=128).contains(&plan.len()));
         let timed = self.device.features().contains(Features::TIMESTAMP_QUERY);
@@ -160,6 +176,9 @@ impl Scene {
         if timed {
             // Keep query overhead out of throughput and CPU measurements.
             let mut profile = self.trial(frames.min(256), 0, interval, true, true).await;
+            if self.world.is_some() {
+                run["lod_counts"] = profile["lod_counts"].take();
+            }
             run["pass_ms"] = profile["gpu_ms"].take();
             run["span_ms"] = profile["span_ms"].take();
             run["compute_ms"] = profile["compute_ms"].take();
@@ -200,11 +219,15 @@ impl Scene {
         }
         let mut rows = Vec::with_capacity(frames as usize);
         let timer = timing.then(|| timing::Timings::new(self, frames.max(batch)));
+        let world_compute = self.world.as_ref().is_some_and(|w| w.mode != 0);
+        let counters =
+            (timing && world_compute).then(|| self.staging(u64::from(frames.max(batch)) * 60));
         let compute_timer = (timing
-            && self
-                .culling
-                .as_ref()
-                .is_some_and(|c| c.mode == Path::Culled))
+            && (world_compute
+                || self
+                    .culling
+                    .as_ref()
+                    .is_some_and(|c| c.mode == Path::Culled)))
         .then(|| timing::Timings::new(self, frames.max(batch)));
         let warm = Instant::now();
         let mut warm_frames = 0;
@@ -216,8 +239,14 @@ impl Scene {
                 let end_pair = tick % 2 == 1 || tick + 1 == count;
                 let t = Instant::now();
                 let (mut enc, issue) = if draw {
+                    // Cover the whole camera track in the shorter timestamp run.
+                    let camera_tick = if self.world.is_some() {
+                        tick * 2000 / count
+                    } else {
+                        tick
+                    };
                     self.encode_timed(
-                        tick,
+                        camera_tick,
                         &view,
                         timer.as_ref().map(|q| &q.queries),
                         compute_timer.as_ref().map(|q| &q.queries),
@@ -225,6 +254,9 @@ impl Scene {
                 } else {
                     (self.device.create_command_encoder(&Default::default()), 0.)
                 };
+                if let (Some(read), Some(w)) = (&counters, &self.world) {
+                    enc.copy_buffer_to_buffer(&w.args, 0, read, u64::from(tick) * 60, 60);
+                }
                 if let Some(q) = &compute_timer {
                     q.resolve(&mut enc, tick);
                 }
@@ -282,6 +314,24 @@ impl Scene {
                 compute_ms = Some(c.durations(&compute, &compute));
                 span_ms = Some(c.durations(&compute, &render));
             }
+        }
+        if let Some(world) = &self.world {
+            let mut counts = vec![];
+            if let Some(read) = counters {
+                self.mapped(&read).await;
+                let bytes = read.slice(..).get_mapped_range();
+                for group in bytes.as_chunks::<60>().0.iter().take(frames as usize) {
+                    let values = [4, 24, 44]
+                        .map(|i| u32::from_le_bytes(group[i..i + 4].try_into().unwrap()));
+                    counts.push(values);
+                }
+            } else if timing {
+                counts = vec![[crate::alpine_mesh::COUNT, 0, 0]; frames as usize];
+            }
+            return json!({"gpu_ms":gpu_ms,"compute_ms":compute_ms,"span_ms":span_ms,
+                "frames":frames,"rows":rows,"elapsed_ms":elapsed,"draws":if world.mode==2{4}else{2},
+                "width":self.size.width,"height":self.size.height,"lod_counts":counts,
+                "timestamp_enabled":timing,"frames_per_batch":batch,"submits":frames});
         }
         let (objects, draws) = if !draw {
             (0, 0)

@@ -275,6 +275,18 @@ mod web {
     pub struct Viewer(pub(crate) Scene, pub(crate) Surface<'static>);
     #[wasm_bindgen]
     impl Viewer {
+        pub fn alpine(&mut self, mode: u32) {
+            self.0.alpine(mode)
+        }
+        pub async fn tree_ids(&self) -> Vec<u32> {
+            self.0.tree_ids().await
+        }
+        pub async fn alpine_scan(&mut self, frames: u32, warm: u32, plan: String) -> String {
+            self.0
+                .alpine_scan(frames, warm, serde_json::from_str(&plan).unwrap())
+                .await
+                .to_string()
+        }
         pub async fn cull_capture(&mut self, n: u32, p: u32, t: u32) -> Vec<u8> {
             self.0.cull_capture(n, p, t).await
         }

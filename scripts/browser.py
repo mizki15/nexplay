@@ -8,13 +8,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic=False, sweep=None, batches=False, cull=False):
+def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic=False, sweep=None, batches=False, cull=False, alpine=False):
     token = secrets.token_hex(20)
     done = threading.Event()
     allowed = {"0.bgra","600.bgra","1800.bgra","run.json","error.txt"}
     if sweep is not None and frames == 0:
         allowed.update(f"{n}-{t}.bgra" for n in [1000,4000,10000] for t in [0,600,1800])
 
+    if alpine and frames == 0:
+        ticks=json.loads((dest/"plan.json").read_text())
+        allowed.update(f"{m}-{int(t)}.bgra" for m in range(3) for t in ticks)
     if cull and frames == 0:
         plan=json.loads((dest/"plan.json").read_text())
         allowed.update(f"{int(n)}-{int(p)}-{t}.bgra" for n,p,_ in plan for t in (0,600,1800))
@@ -27,7 +30,7 @@ def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic
             pass
 
         def do_GET(self):
-            if (batches or cull) and self.path == f"/plan/{token}":
+            if (batches or cull or alpine) and self.path == f"/plan/{token}":
                 payload = (dest / "plan.json").read_bytes()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
@@ -56,6 +59,8 @@ def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic
         url = f"http://127.0.0.1:{server.server_port}/?run={token}&frames={frames}&warmup={warmup}&height={height}&duration={duration}&diagnostic={int(diagnostic)}"
         if sweep is not None:
             url += f"&sweep={sweep}"
+        if alpine:
+            url += "&alpine=1"
         if cull:
             url += "&cull=1"
         if batches:

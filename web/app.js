@@ -19,12 +19,32 @@ async function main() {
     preview.height = height;
     preview.ondblclick = () => preview.requestFullscreen();
   }
-  const viewer = await Viewer.open(preview, height, rounds > 0 || params.has("sweep") || params.has("batches") || params.has("cull"));
+  const viewer = await Viewer.open(preview, height, rounds > 0 || params.has("sweep") || params.has("batches") || params.has("cull") || params.has("alpine"));
   if (token) {
     const adapter = await navigator.gpu.requestAdapter({powerPreference:"high-performance"});
     const {vendor, architecture, description, device, isFallbackAdapter} = adapter.info;
     if (isFallbackAdapter) throw Error("Software adapter");
     viewer.draw(0);
+    if (params.has("alpine")) {
+      const plan = await (await fetch("/plan/" + token)).json();
+      const frames = Number(params.get("frames"));
+      let run = {};
+      if (!frames) {
+        for (const mode of [0,1,2]) {
+          viewer.alpine(mode);
+          for (const t of plan) {
+            await send(mode+"-"+t+".bgra",await viewer.capture(t));
+            run[mode+"-"+t] = Array.from(await viewer.tree_ids());
+          }
+        }
+      } else {
+        run = JSON.parse(await viewer.alpine_scan(frames,+params.get("warmup"),JSON.stringify(plan)));
+      }
+      run.browser=navigator.userAgent;
+      run.adapter_probe={vendor,architecture,description,device,isFallbackAdapter};
+      await send("run.json",JSON.stringify(run));
+      return;
+    }
     if (params.has("cull")) {
       const plan = await (await fetch("/plan/" + token)).json();
       const frames = Number(params.get("frames"));
@@ -132,7 +152,15 @@ async function main() {
   resolution.value = height;
   form.appendChild(resolution);
   form.hidden = false;
-  if (params.has("visible")) {
+  if (params.has("alpine")) {
+    const mode=Number(params.get("alpine"));
+    if (![0,1,2].includes(mode)) throw Error("alpine must be 0, 1 or 2");
+    viewer.alpine(mode);
+    document.querySelector("header span").textContent="ALPINE RUN　 /　 WEBGPU";
+    document.querySelector("output").textContent=height+"p / "+["全件描画","カリング","カリング + LOD"][mode];
+    form.hidden=true;
+    for(const link of document.querySelectorAll("nav a")) link.href+="&alpine="+mode;
+  } else if (params.has("visible")) {
     viewer.visibility(+settings.objects, +settings.visible, +settings.mode);
     document.querySelector("header span").textContent = "WEBGPU　 /　 CULL";
     document.querySelector("output").textContent = height+"p / "+settings.objects+" objects / "+settings.visible+"%";

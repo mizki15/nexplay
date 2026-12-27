@@ -14,6 +14,7 @@ footer{color:#a7bdd7;font:14px monospace}pre{white-space:pre-wrap}
 canvas:fullscreen{object-fit:contain;border:0;border-radius:0;margin:0}
 form{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:16px}
 form[hidden]{display:none}select{background:#15233d;color:#e9f3ff;padding:6px;border:1px solid #354865;border-radius:6px}
+#alpine-links{margin-top:16px}.replay #alpine-links{display:none}
 </style>
 <header><b>NEXPLAY</b><span>WEBGPU　 /　 S1</span></header>
 <canvas width="1280" height="720"></canvas>
@@ -24,6 +25,7 @@ form[hidden]{display:none}select{background:#15233d;color:#e9f3ff;padding:6px;bo
 <label>描画 <select name="mode"><option value="0">直接描画</option><option value="1">Indirectのみ</option><option value="2">GPUカリング</option></select></label>
 <button>反映</button>
 </form>
+<div id="alpine-links">Alpine Run　<a href="?height=1080&alpine=0">全件描画</a>　<a href="?height=1080&alpine=1">カリング</a>　<a href="?height=1080&alpine=2">カリング＋LOD</a>　<a href="?height=720">S1へ</a></div>
 <pre>WebGPU を初期化しています…</pre>
 <script type="module" src="./app.js"></script>
 </html>
