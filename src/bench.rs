@@ -107,6 +107,40 @@ impl Scene {
         reference
     }
 
+    pub async fn cull_capture(&mut self, n: u32, p: u32, tick: u32) -> Vec<u8> {
+        self.visibility(n, p, Path::Direct);
+        let reference = self.capture(tick).await;
+        for path in [Path::Indirect, Path::Culled] {
+            self.visibility(n, p, path);
+            let test = self.capture(tick).await;
+            self.check_visible().await;
+            assert!(
+                test == reference,
+                "{n} objects, {p}%, tick {tick}, {path:?}: image changed"
+            );
+        }
+        reference
+    }
+
+    pub async fn cull_scan(&mut self, frames: u32, warm: u32, plan: &[[u32; 3]]) -> Value {
+        assert!((32..=2000).contains(&frames) && (1..=128).contains(&plan.len()));
+        let timed = self.device.features().contains(Features::TIMESTAMP_QUERY);
+        self.visibility(plan[0][0], 50, Path::Culled);
+        self.trial(32, warm, 32, true, false).await;
+        let mut trials = Vec::new();
+        for &[n, p, variant] in plan {
+            let mode = [Path::Direct, Path::Indirect, Path::Culled][variant as usize];
+            self.visibility(n, p, mode);
+            let mut trial = self.profile(frames, 32, timed).await;
+            self.check_visible().await;
+            trial["scene_objects"] = json!(n);
+            trial["percent"] = json!(p);
+            trial["path"] = json!(format!("{mode:?}"));
+            trials.push(trial);
+        }
+        json!({"trials":trials,"warmup_ms":warm,"gpu":self.info})
+    }
+
     pub async fn batch_scan(&mut self, frames: u32, warmup: u32, plan: &[[u32; 2]]) -> Value {
         assert!((32..=2000).contains(&frames) && (1..=200).contains(&plan.len()));
         let timed = self.device.features().contains(Features::TIMESTAMP_QUERY);
@@ -127,6 +161,7 @@ impl Scene {
             // Keep query overhead out of throughput and CPU measurements.
             let mut profile = self.trial(frames.min(256), 0, interval, true, true).await;
             run["pass_ms"] = profile["gpu_ms"].take();
+            run["span_ms"] = profile["span_ms"].take();
             run["compute_ms"] = profile["compute_ms"].take();
         }
         run
@@ -236,16 +271,18 @@ impl Scene {
             }
             warm_frames += count;
         };
-        let gpu_ms = if let Some(q) = timer {
-            Some(q.read(self).await)
-        } else {
-            None
-        };
-        let compute_ms = if let Some(q) = compute_timer {
-            Some(q.read(self).await)
-        } else {
-            None
-        };
+        let mut gpu_ms = None;
+        let mut compute_ms = None;
+        let mut span_ms = None;
+        if let Some(q) = timer {
+            let render = q.ticks(self).await;
+            gpu_ms = Some(q.durations(&render, &render));
+            if let Some(c) = compute_timer {
+                let compute = c.ticks(self).await;
+                compute_ms = Some(c.durations(&compute, &compute));
+                span_ms = Some(c.durations(&compute, &render));
+            }
+        }
         let (objects, draws) = if !draw {
             (0, 0)
         } else if let Some(c) = &self.culling {
@@ -260,7 +297,7 @@ impl Scene {
         } else {
             (self.load.objects, self.load.batches.len())
         };
-        json!({"compute_ms":compute_ms,"objects":objects,"issue_ms":issue_ms,"gpu_ms":gpu_ms,"gpu":self.info,"frames":frames,"elapsed_ms":elapsed,"fps":1000.*frames as f64/elapsed,
+        json!({"span_ms":span_ms,"compute_ms":compute_ms,"objects":objects,"issue_ms":issue_ms,"gpu_ms":gpu_ms,"gpu":self.info,"frames":frames,"elapsed_ms":elapsed,"fps":1000.*frames as f64/elapsed,
  "warmup_ms":warmup_ms,"warmup_frames":warm_frames,"frames_per_batch":batch,"submits":frames,
  "timestamp_enabled":timing,"width":self.size.width,"height":self.size.height,"draws":draws,"triangles":objects*12,"rows":rows})
     }

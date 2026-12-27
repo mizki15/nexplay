@@ -267,6 +267,22 @@ mod web {
     pub struct Viewer(pub(crate) Scene, pub(crate) Surface<'static>);
     #[wasm_bindgen]
     impl Viewer {
+        pub async fn cull_capture(&mut self, n: u32, p: u32, t: u32) -> Vec<u8> {
+            self.0.cull_capture(n, p, t).await
+        }
+        pub async fn cull_scan(&mut self, frames: u32, warmup: u32, plan: String) -> String {
+            self.0
+                .cull_scan(
+                    frames,
+                    warmup,
+                    &serde_json::from_str::<Vec<[u32; 3]>>(&plan).unwrap(),
+                )
+                .await
+                .to_string()
+        }
+        pub fn visibility(&mut self, n: u32, p: u32) {
+            self.0.visibility(n, p, Path::Culled)
+        }
         pub async fn fixed_capture(&mut self, draws: Vec<u32>, tick: u32) -> Vec<u8> {
             self.0.fixed_capture(&draws, tick).await
         }

@@ -34,7 +34,7 @@ impl Timings {
         encoder.copy_buffer_to_buffer(&self.resolved, 0, &self.samples, 16 * u64::from(tick), 16);
     }
 
-    pub async fn read(&self, scene: &Scene) -> Vec<Option<f64>> {
+    pub async fn ticks(&self, scene: &Scene) -> Vec<(u64, u64)> {
         scene.mapped(&self.samples).await;
         let bytes = self.samples.slice(..).get_mapped_range();
         let values = bytes
@@ -42,15 +42,24 @@ impl Timings {
             .0
             .iter()
             .map(|pair| {
-                let begin = u64::from_le_bytes(pair[..8].try_into().unwrap());
-                let end = u64::from_le_bytes(pair[8..].try_into().unwrap());
-                // Chrome rounds timestamps. Preserve zero-length samples in means.
-                end.checked_sub(begin)
-                    .map(|dt| dt as f64 * self.period_ns / 1_000_000.)
+                (
+                    u64::from_le_bytes(pair[..8].try_into().unwrap()),
+                    u64::from_le_bytes(pair[8..].try_into().unwrap()),
+                )
             })
             .collect();
         drop(bytes);
         self.samples.unmap();
         values
+    }
+    pub fn durations(&self, start: &[(u64, u64)], end: &[(u64, u64)]) -> Vec<Option<f64>> {
+        start
+            .iter()
+            .zip(end)
+            .map(|(&(a, _), &(_, b))| {
+                b.checked_sub(a)
+                    .map(|dt| dt as f64 * self.period_ns / 1_000_000.)
+            })
+            .collect()
     }
 }

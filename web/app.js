@@ -19,12 +19,30 @@ async function main() {
     preview.height = height;
     preview.ondblclick = () => preview.requestFullscreen();
   }
-  const viewer = await Viewer.open(preview, height, rounds > 0 || params.has("sweep") || params.has("batches"));
+  const viewer = await Viewer.open(preview, height, rounds > 0 || params.has("sweep") || params.has("batches") || params.has("cull"));
   if (token) {
     const adapter = await navigator.gpu.requestAdapter({powerPreference:"high-performance"});
     const {vendor, architecture, description, device, isFallbackAdapter} = adapter.info;
     if (isFallbackAdapter) throw Error("Software adapter");
     viewer.draw(0);
+    if (params.has("cull")) {
+      const plan = await (await fetch("/plan/" + token)).json();
+      const frames = Number(params.get("frames"));
+      let run = {};
+      if (!frames) {
+        for (const [n,p] of plan) {
+          for (const t of [0,600,1800]) {
+            await send(n+"-"+p+"-"+t+".bgra",await viewer.cull_capture(n,p,t));
+          }
+        }
+      } else {
+        run = JSON.parse(await viewer.cull_scan(frames,+params.get("warmup"),JSON.stringify(plan)));
+      }
+      run.browser=navigator.userAgent;
+      run.adapter_probe={vendor,architecture,description,device,isFallbackAdapter};
+      await send("run.json",JSON.stringify(run));
+      return;
+    }
     if (params.has("batches")) {
       const plan = await (await fetch("/plan/" + token)).json();
       const frames = Number(params.get("frames"));
@@ -100,6 +118,12 @@ async function main() {
   }
   status.textContent = "ダブルクリックで全画面表示　 /　 Escで解除";
   document.querySelector("output").textContent = (height*16/9) + " × " + height + " / 100 draws";
+  if (params.has("visible")) {
+    const p=Number(params.get("visible"));
+    if (!Number.isInteger(p)||p<0||p>100) throw Error("visible は0〜100の整数です");
+    viewer.visibility(10000,p);
+    document.querySelector("output").textContent=height+"p / GPU culling / "+p+"%";
+  }
   let running = true, tick = 0;
   function animate() {
     if (running) viewer.draw(tick++);

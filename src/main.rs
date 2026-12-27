@@ -36,13 +36,16 @@ impl ApplicationHandler for App {
         );
         let i = instance();
         let surface = i.create_surface(window.clone()).unwrap();
-        let scene = pollster::block_on(Scene::create(
+        let mut scene = pollster::block_on(Scene::create(
             &i,
             Some(&surface),
             self.height,
             false,
             out.height,
         ));
+        if let Ok(p) = std::env::var("NEXPLAY_VISIBLE") {
+            scene.visibility(10000, p.parse().unwrap(), Path::Culled);
+        }
         println!("{}", scene.info());
         window.focus_window();
         window.request_redraw();
@@ -81,6 +84,31 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let height = std::env::var("NEXPLAY_HEIGHT").map_or(H, |v| v.parse().unwrap());
     let mode = args.next();
+    if mode.as_deref() == Some("--cull") {
+        let dir = std::path::PathBuf::from(args.next().unwrap());
+        let frames = args.next().unwrap().parse().unwrap();
+        let warm = args.next().unwrap().parse().unwrap();
+        let plan: Vec<[u32; 3]> =
+            serde_json::from_slice(&std::fs::read(dir.join("plan.json")).unwrap()).unwrap();
+        pollster::block_on(async {
+            let mut scene = Scene::create(&instance(), None, height, true, H).await;
+            if frames == 0 {
+                for [n, p, _] in plan {
+                    for t in TICKS {
+                        std::fs::write(
+                            dir.join(format!("{n}-{p}-{t}.bgra")),
+                            scene.cull_capture(n, p, t).await,
+                        )
+                        .unwrap();
+                    }
+                }
+            } else {
+                let data = scene.cull_scan(frames, warm, &plan).await;
+                std::fs::write(dir.join("run.json"), data.to_string()).unwrap();
+            }
+        });
+        return;
+    }
     if mode.as_deref() == Some("--batches") {
         let dir = std::path::PathBuf::from(args.next().unwrap());
         let frames = args.next().unwrap().parse().unwrap();
