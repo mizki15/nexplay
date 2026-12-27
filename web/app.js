@@ -23,6 +23,7 @@ function scheduleControl() {
 async function main() {
   if (!navigator.gpu) throw Error("WebGPU が利用できません。localhost と GPU 設定を確認してください。");
   const height = Number(params.get("height") || 720);
+  const paced=params.get("paced")==="1";
   const rounds = token ? Number(params.get("diagnostic")) : 0;
   const preview = document.querySelector("canvas");
   if (params.has("lodDisplay")) {
@@ -165,7 +166,7 @@ async function main() {
         status.hidden=true;
       }
       const tracking=params.get("pacing")==="schedule";
-      let previous=0;
+      let previous=0,lastSubmission=-Infinity;
       if(tracking) performance.mark("nex-clock");
       scheduleControl();
       const result = await new Promise((resolve,reject) => {
@@ -176,6 +177,11 @@ async function main() {
               if(previous && now-previous>50) performance.mark("nex-gap-"+(now-previous).toFixed(2));
               previous=now;
             }
+            if(paced && time-lastSubmission<10) {
+              requestAnimationFrame(frame);
+              return;
+            }
+            lastSubmission=time;
             probe?.begin(time);
             const active = !document.hidden && document.hasFocus();
             const report = replay.step(viewer,active);
@@ -190,6 +196,7 @@ async function main() {
       result.browser = navigator.userAgent;
       result.adapter_probe = {vendor, architecture, description, device, isFallbackAdapter};
       result.controlMs=controlMs;
+      result.paced=paced;
       if (probe) result.probe=await probe.collect();
       result.dpr = devicePixelRatio;
       result.viewport = [innerWidth,innerHeight];
@@ -243,6 +250,10 @@ async function main() {
   let running = true, tick = 0, last = null;
   const alpine = params.has("alpine");
   function animate(now) {
+    if (paced && alpine && running && last!==null && now-last<10) {
+      requestAnimationFrame(animate);
+      return;
+    }
     if (running) {
       if (alpine) tick = advance(tick,last,now);
       viewer.draw(Math.floor(tick));

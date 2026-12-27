@@ -26,6 +26,7 @@ def analyze(dest):
         raise ValueError("No matching renderer samples")
     result=summary(data,data["height"],data["duration_ms"],"main")
     spans=[]
+    result["paced"]=data.get("paced",False)
     first=end["ts"]-1000*result["seconds"]*1000
     for e in marks:
         if not e["name"].startswith("nex-gap-") or e["ts"]<first+10000:
@@ -38,6 +39,20 @@ def analyze(dest):
             states=dict(Counter(f"{r[3]}/{r[4]}" for r in rows)),
             switches=rows[-1][5]-rows[0][5] if rows else None,
             cpu_ms=(rows[-1][6]-rows[0][6])/10000 if rows else None))
+    names=dest/"names.json"
+    if names.exists():
+        ids={int(t) for t,(_,name,_) in json.loads(names.read_text()).items() if name=="CrGpuMain"}
+        if len(ids)==1:
+            gpu=ids.pop()
+            result["gpu_tid"]=gpu
+            with (dest/"threads.csv").open() as f:
+                gpu_rows=[list(map(int,row)) for row in list_iter(f) if int(row[2])==gpu]
+            for span in spans:
+                rows=[r for r in gpu_rows if span["left"]+10000<r[0]<span["right"]-10000]
+                span["gpu_states"]=dict(Counter(r[3] for r in rows))
+                if rows:
+                    span["gpu_switches"]=rows[-1][5]-rows[0][5]
+                    span["gpu_cpu_ms"]=(rows[-1][6]-rows[0][6])/10000
     result.update(pid=pid,tid=tid,count=len(samples),spans=spans,ua=data["browser"])
     save(dest/"schedule.json",result)
     return result
@@ -51,6 +66,7 @@ def list_iter(f):
 
 def main():
     p=argparse.ArgumentParser()
+    p.add_argument("--paced",action="store_true")
     p.add_argument("--seconds",type=int,default=60)
     p.add_argument("--browsers",nargs="+",default=list(BROWSERS),choices=BROWSERS)
     p.add_argument("--heights",type=int,nargs="+",default=[1080,2160],choices=[1080,2160])
@@ -66,8 +82,9 @@ def main():
                 dest.mkdir(parents=True)
                 print(dest.name,flush=True)
                 save(dest/"version.json",dict(commit=output("git","rev-parse","HEAD")))
-                run_browser(BROWSERS[browser],dest,0,2000,h,args.seconds*1000,lod=4,pacing="schedule",trace=True)
+                run_browser(BROWSERS[browser],dest,0,2000,h,args.seconds*1000,lod=4,pacing="schedule",trace=True,paced=args.paced)
                 r=analyze(dest)
+                if r["paced"]!=args.paced: raise ValueError("Cadence mismatch")
                 print(r["fps"],r["max_ms"],r["valid"],flush=True)
                 if r["valid"]: break
             else:

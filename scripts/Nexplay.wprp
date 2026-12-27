@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WindowsPerformanceRecorder Version="1.0" Author="NEXPLAY">
+  <Profiles>
+    <SystemCollector Id="SchedulerCollector" Name="NexplayScheduler">
+      <BufferSize Value="256"/>
+      <Buffers Value="128"/>
+    </SystemCollector>
+    <SystemProvider Id="SchedulerProvider">
+      <Keywords>
+        <Keyword Value="CSwitch"/>
+        <Keyword Value="ReadyThread"/>
+      </Keywords>
+    </SystemProvider>
+    <Profile Id="Nexplay.Verbose.File" Name="Nexplay" Description="Thread scheduling only"
+             LoggingMode="File" DetailLevel="Verbose">
+      <Collectors>
+        <SystemCollectorId Value="SchedulerCollector">
+          <SystemProviderId Value="SchedulerProvider"/>
+        </SystemCollectorId>
+      </Collectors>
+    </Profile>
+  </Profiles>
+</WindowsPerformanceRecorder>

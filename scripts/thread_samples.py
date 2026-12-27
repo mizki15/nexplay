@@ -2,6 +2,8 @@
 import ctypes as c
 import struct
 import time
+import json
+from thread_names import describe
 
 
 def sample(parent,done,dest):
@@ -11,6 +13,7 @@ def sample(parent,done,dest):
     query=c.WinDLL("ntdll").NtQuerySystemInformation
     buf=c.create_string_buffer(8<<20)
     size=c.c_ulong()
+    names={}
     with (dest/"threads.csv").open("w",buffering=262144) as out:
         out.write("qpc_us,pid,tid,state,reason,switches,cpu100ns\n")
         while not done.wait(.023):
@@ -23,6 +26,7 @@ def sample(parent,done,dest):
                 raise OSError(status)
             clock=(before+time.perf_counter_ns())//2000
             off=0
+            new=[]
             while off+256<=size.value:
                 step,count=struct.unpack_from("<II",buf,off)
                 pid,ppid=struct.unpack_from("<QQ",buf,off+80)
@@ -36,7 +40,12 @@ def sample(parent,done,dest):
                         switches,state,why=struct.unpack_from("<III",buf,base+64)
                         if owner!=pid or state>10:
                             raise ValueError("Unsupported thread structure")
+                        if str(tid) not in names:
+                            new.append((pid,tid))
                         out.write(f"{clock},{pid},{tid},{state},{why},{switches},{kernel+user}\n")
                 if not step:
                     break
                 off+=step
+            if new:
+                names.update(describe(new))
+    (dest/"names.json").write_text(json.dumps(names))

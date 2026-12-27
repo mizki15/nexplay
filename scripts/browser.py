@@ -38,7 +38,7 @@ def activate(pid):
         time.sleep(.1)
 
 
-def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic=False, sweep=None, batches=False, cull=False, alpine=False, lod=None, probe=False, pacing=None, trace=False, control=False):
+def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic=False, sweep=None, batches=False, cull=False, alpine=False, lod=None, probe=False, pacing=None, trace=False, control=False, paced=False):
     token = secrets.token_hex(20)
     done = threading.Event()
     allowed = {"0.bgra","600.bgra","1800.bgra","run.json","error.txt"}
@@ -91,6 +91,8 @@ def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic
         url = f"http://127.0.0.1:{server.server_port}/?run={token}&frames={frames}&warmup={warmup}&height={height}&duration={duration}&diagnostic={int(diagnostic)}"
         if sweep is not None:
             url += f"&sweep={sweep}"
+        if paced:
+            url += "&paced=1"
         if control:
             url += "&control=1"
         if pacing:
