@@ -1,0 +1,77 @@
+mod guest;
+mod package;
+use anyhow::{ensure, Context, Result};
+use sha2::{Digest, Sha256};
+use std::path::Path;
+
+pub struct Session {
+    pub title: String,
+    guest: guest::Guest,
+    materials: Vec<[f32; 3]>,
+    next: u32,
+    credit: f64,
+}
+impl Session {
+    pub fn advance(&mut self, dt: f64, keys: u32, scene: &mut nexplay::Scene) -> Result<()> {
+        self.credit += dt.min(0.1) * 60.;
+        if self.credit < 1. {
+            return Ok(());
+        }
+        while self.credit >= 1. {
+            self.guest
+                .step(self.next, keys)
+                .with_context(|| format!("tick {}", self.next))?;
+            self.next = self.next.wrapping_add(1);
+            self.credit -= 1.;
+        }
+        scene.package_frame(&self.guest.world, &self.materials);
+        Ok(())
+    }
+}
+pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
+    let args = args.iter().map(String::as_str).collect::<Vec<_>>();
+    let (package,opts)=match args.as_slice(){
+ ["pack",src,"--out",out]=>{package::pack(Path::new(src),Path::new(out))?;return Ok(None);}
+ ["validate",path]=>{println!("valid {}",package::local(Path::new(path))?.title);return Ok(None);}
+ ["run","--manifest",path,"--dev",opts @ ..]=>(package::local(Path::new(path))?,opts),
+ _=>anyhow::bail!("usage: pack DIR --out NEW_DIR | validate MANIFEST | run --manifest MANIFEST --dev [--ticks N [--capture FILE]]")
+ };
+    let (ticks, capture) = match opts {
+        [] => (None, None),
+        ["--ticks", n] => (Some(n.parse::<u32>()?), None),
+        ["--ticks", n, "--capture", path] => (Some(n.parse::<u32>()?), Some(path)),
+        _ => anyhow::bail!("expected --ticks N [--capture FILE]"),
+    };
+    let mut guest = guest::Guest::new(&package)?;
+    if let Some(n) = ticks {
+        ensure!(n > 0, "ticks must be positive");
+        let mut hash = Sha256::new();
+        let start = std::time::Instant::now();
+        for t in 0..n {
+            hash.update(guest.step(t, 0).with_context(|| format!("tick {t}"))?);
+        }
+        println!(
+            "ticks={n} entities={} elapsed_ms={:.3} output_sha256={:x}",
+            guest.world.instances().len(),
+            start.elapsed().as_secs_f64() * 1000.,
+            hash.finalize()
+        );
+        if let Some(path) = capture {
+            let mut scene =
+                pollster::block_on(nexplay::Scene::at(&nexplay::instance(), None, height));
+            scene.package_frame(&guest.world, &package.materials);
+            let pixels = pollster::block_on(scene.capture(0));
+            use std::io::Write;
+            std::fs::File::create_new(path)?.write_all(&pixels)?;
+            println!("{}", scene.info());
+        }
+        return Ok(None);
+    }
+    Ok(Some(Session {
+        title: package.title,
+        materials: package.materials,
+        guest,
+        next: 0,
+        credit: 1.,
+    }))
+}

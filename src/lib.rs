@@ -6,6 +6,7 @@ use cull::Culling;
 pub use cull::Path;
 mod display;
 mod explore;
+mod package_render;
 mod player;
 pub mod protocol;
 mod replay;
@@ -39,6 +40,7 @@ const INDICES: [u16; 36] = [
 ];
 
 pub struct Scene {
+    package: Option<package_render::Batch>,
     world: Option<alpine::Alpine>,
     culling: Option<Culling>,
     load: Workload,
@@ -136,6 +138,7 @@ impl Scene {
         let depth = texture(&device, size, DEPTH, TextureUsages::RENDER_ATTACHMENT)
             .create_view(&Default::default());
         Self {
+            package: None,
             world: None,
             culling: None,
             load: Workload::new(100, 100),
@@ -215,15 +218,20 @@ impl Scene {
                 }),
                 ..Default::default()
             });
-            let (pipeline, group) = self
-                .culling
-                .as_ref()
-                .map_or((&self.pipeline, &self.group), |c| (&c.pipeline, &c.group));
+            let (pipeline, group) = if let Some(p) = &self.package {
+                (&p.pipeline, &p.group)
+            } else {
+                self.culling
+                    .as_ref()
+                    .map_or((&self.pipeline, &self.group), |c| (&c.pipeline, &c.group))
+            };
             pass.set_pipeline(pipeline);
             pass.set_bind_group(0, group, &[]);
             pass.set_index_buffer(self.indices.slice(..), IndexFormat::Uint16);
             let start = (self.load.objects > 100).then(web_time::Instant::now);
-            if let Some(c) = &self.culling {
+            if let Some(p) = &self.package {
+                pass.draw_indexed(0..36, 0, 0..p.count);
+            } else if let Some(c) = &self.culling {
                 c.draw(&mut pass)
             } else {
                 for range in &self.load.batches {

@@ -45,7 +45,7 @@ impl World {
         let mut pending = BTreeMap::new();
         let mut camera = self.camera;
         let mut count = self.entities.len();
-        for record in bytes[8..].chunks_exact(64) {
+        for record in bytes[8..].as_chunks::<64>().0 {
             let words = std::array::from_fn::<_, 16, _>(|i| {
                 u32::from_le_bytes(record[i * 4..i * 4 + 4].try_into().unwrap())
             });

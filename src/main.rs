@@ -1,3 +1,4 @@
+mod runtime;
 use nexplay::*;
 use std::sync::Arc;
 use winit::{
@@ -10,6 +11,7 @@ use winit::{
 
 #[derive(Default)]
 struct App {
+    runtime: Option<runtime::Session>,
     state: Option<(Arc<Window>, wgpu::Surface<'static>, Scene)>,
     tick: u32,
     alpine_start: Option<std::time::Instant>,
@@ -58,7 +60,9 @@ impl ApplicationHandler for App {
             false,
             out.height,
         ));
-        if let Some(m) = self.lod {
+        if let Some(r) = &self.runtime {
+            window.set_title(&format!("NEXPLAY / {} [dev]", r.title));
+        } else if let Some(m) = self.lod {
             scene.alpine(m);
             if self.play {
                 scene.spawn_player(1);
@@ -102,7 +106,9 @@ impl ApplicationHandler for App {
                 events.exit()
             }
             WindowEvent::Focused(false) => self.keys = 0,
-            WindowEvent::KeyboardInput { event, .. } if self.explore || self.play => {
+            WindowEvent::KeyboardInput { event, .. }
+                if self.explore || self.play || self.runtime.is_some() =>
+            {
                 use winit::keyboard::{KeyCode::*, PhysicalKey};
                 let PhysicalKey::Code(code) = event.physical_key else {
                     return;
@@ -118,7 +124,7 @@ impl ApplicationHandler for App {
                         self.keys &= !(1 << i);
                     }
                 }
-                if event.state.is_pressed() && !event.repeat {
+                if self.runtime.is_none() && event.state.is_pressed() && !event.repeat {
                     if let Some(i) = [Digit1, Digit2, Digit3].iter().position(|k| *k == code) {
                         let scene = &mut self.state.as_mut().unwrap().2;
                         if self.play {
@@ -131,7 +137,17 @@ impl ApplicationHandler for App {
             }
             WindowEvent::RedrawRequested => {
                 let (w, s, scene) = self.state.as_mut().unwrap();
-                if self.explore || (self.play && self.replay.is_none()) {
+                if let Some(r) = &mut self.runtime {
+                    let now = std::time::Instant::now();
+                    let dt = self
+                        .last
+                        .replace(now)
+                        .map_or(0., |last| (now - last).as_secs_f64());
+                    if let Err(e) = r.advance(dt, self.keys, scene) {
+                        eprintln!("NEXPLAY {e:#}");
+                        std::process::exit(4);
+                    }
+                } else if self.explore || (self.play && self.replay.is_none()) {
                     let now = std::time::Instant::now();
                     if let Some(last) = self.last.replace(now) {
                         let dt = (now - last).as_secs_f32();
@@ -167,6 +183,18 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let height = std::env::var("NEXPLAY_HEIGHT").map_or(H, |v| v.parse().unwrap());
     let mode = args.next();
+    let runtime = if matches!(mode.as_deref(), Some("pack" | "validate" | "run")) {
+        match runtime::cli(&std::env::args().skip(1).collect::<Vec<_>>(), height) {
+            Ok(None) => return,
+            Ok(r) => r,
+            Err(e) => {
+                eprintln!("NEXPLAY {e:#}");
+                std::process::exit(2);
+            }
+        }
+    } else {
+        None
+    };
     if mode.as_deref() == Some("--alpine") {
         let dir = std::path::PathBuf::from(args.next().unwrap());
         let frames = args.next().unwrap().parse().unwrap();
@@ -370,6 +398,7 @@ fn main() {
     EventLoop::new()
         .unwrap()
         .run_app(&mut App {
+            runtime,
             height,
             play: mode.as_deref() == Some("--play")
                 || (lod.is_some() && args.next().as_deref() == Some("play")),
