@@ -10,7 +10,6 @@ async function send(name, body) {
 
 async function main() {
   if (!navigator.gpu) throw Error("WebGPU が利用できません。localhost と GPU 設定を確認してください。");
-  await init();
   const height = Number(params.get("height") || 720);
   const rounds = token ? Number(params.get("diagnostic")) : 0;
   const preview = document.querySelector("canvas");
@@ -23,6 +22,28 @@ async function main() {
     preview.height = height;
     preview.ondblclick = () => preview.requestFullscreen();
   }
+  if (params.get("pacing")==="worker" && (token ? params.has("lodDisplay") : params.has("alpine"))) {
+    if (!preview.transferControlToOffscreen) throw Error("OffscreenCanvas が必要です");
+    const mode=Number(params.get(token?"lodDisplay":"alpine"));
+    if (![0,1,2,3,4].includes(mode)) throw Error("Invalid Alpine mode");
+    const duration=token?Number(params.get("duration")):0;
+    if(token){
+      document.body.classList.add("replay");
+      preview.style.width=(preview.width/devicePixelRatio)+"px";
+      status.hidden=true;
+    } else {
+      document.querySelector("header span").textContent="ALPINE RUN　 /　 WORKER";
+      document.querySelector("output").textContent=height+"p / LOD "+mode;
+      for(const a of document.querySelectorAll("nav a")) a.href+="&alpine="+mode+"&pacing=worker";
+      for(const a of document.querySelectorAll("#alpine-links a[href*='alpine']"))
+        a.href=a.href.replace("height=1080","height="+height);
+    }
+    const {workerView}=await import("./worker-view.js");
+    const result=await workerView(preview,height,mode,duration,+params.get("warmup"),button,status);
+    if(token) await send("run.json",JSON.stringify(result));
+    return;
+  }
+  await init();
   const probe = token && params.get("pacing")==="profile" ? (await import("./pacing.js")).diagnostics() : null;
   const viewer = await Viewer.open(preview, height, !!probe || rounds > 0 || params.has("sweep") || params.has("batches") || params.has("cull") || params.has("alpine"));
   if (token) {

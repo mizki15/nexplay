@@ -331,6 +331,15 @@ mod web {
             self.0.bench(frames, warmup_ms).await.to_string()
         }
         #[wasm_bindgen]
+        pub async fn open_worker(canvas: web_sys::OffscreenCanvas, height: u32) -> Viewer {
+            console_error_panic_hook::set_once();
+            let i = instance();
+            let out = canvas.height();
+            let s = i
+                .create_surface(SurfaceTarget::OffscreenCanvas(canvas))
+                .unwrap();
+            Viewer(Scene::create(&i, Some(&s), height, false, out).await, s)
+        }
         pub async fn open(canvas: web_sys::HtmlCanvasElement, height: u32, timing: bool) -> Viewer {
             console_error_panic_hook::set_once();
             let i = instance();
