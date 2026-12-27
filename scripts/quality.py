@@ -21,17 +21,17 @@ def compare(a, b):
                 passed=bool(ssim >= .99 and rmse <= 3 and x.std() > 1 and y.std() > 1))
 
 
-def check(root,height=720):
+def check(root,height=720,prefix=''):
     metrics = {}
     for tick in [0, 600, 1800]:
         pair = []
         for mode in "AC":
-            path = root / mode / f"{tick}.bgra"
+            path = root / mode / f"{prefix}{tick}.bgra"
             rgb = Image.frombytes("RGBA", (height*16//9, height), path.read_bytes(), "raw", "BGRA").convert("RGB")
             rgb.save(path.with_suffix(".png"))
             pair.append(np.asarray(rgb))
         a, b = pair
         diff = np.abs(a.astype(float)-b)
-        Image.fromarray(diff.astype("uint8")).save(root / f"diff-{tick}.png")
+        Image.fromarray(diff.astype("uint8")).save(root / f"diff-{prefix}{tick}.png")
         metrics[tick] = compare(a, b)
     return metrics

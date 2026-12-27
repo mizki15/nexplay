@@ -81,6 +81,31 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let height = std::env::var("NEXPLAY_HEIGHT").map_or(H, |v| v.parse().unwrap());
     let mode = args.next();
+    if mode.as_deref() == Some("--sweep") {
+        let dir = std::path::PathBuf::from(args.next().unwrap());
+        let frames = args.next().unwrap().parse().unwrap();
+        let warm = args.next().unwrap().parse().unwrap();
+        let round = args.next().unwrap().parse().unwrap();
+        std::fs::create_dir_all(&dir).unwrap();
+        pollster::block_on(async {
+            let mut scene = Scene::create(&instance(), None, height, true, H).await;
+            if frames == 0 {
+                for n in [1000, 4000, 10000] {
+                    for t in TICKS {
+                        std::fs::write(
+                            dir.join(format!("{n}-{t}.bgra")),
+                            scene.checked_capture(n, t).await,
+                        )
+                        .unwrap();
+                    }
+                }
+            } else {
+                let data = scene.sweep(frames, warm, round).await;
+                std::fs::write(dir.join("run.json"), data.to_string()).unwrap();
+            }
+        });
+        return;
+    }
     if mode.as_deref() == Some("--diagnose") {
         let file = args.next().unwrap();
         let frames = args.next().unwrap().parse().unwrap();

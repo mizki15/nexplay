@@ -78,6 +78,43 @@ impl Scene {
         json!({"trials":trials,"suite_warmup_ms":warmup,"timestamp_supported":supported})
     }
 
+    /// Compare all batchings against a single instanced draw on this adapter.
+    pub async fn checked_capture(&mut self, objects: u32, tick: u32) -> Vec<u8> {
+        self.configure_draws(objects, 1);
+        let pixels = self.capture(tick).await;
+        for (n, d) in CASES {
+            if n == objects && d > 1 {
+                self.configure_draws(n, d);
+                assert!(
+                    pixels == self.capture(tick).await,
+                    "batching changed pixels at tick {tick}: {n}/{d}"
+                );
+            }
+        }
+        pixels
+    }
+
+    pub async fn sweep(&mut self, frames: u32, warmup: u32, round: u32) -> Value {
+        assert!((32..=2000).contains(&frames));
+        let timed = self.device.features().contains(Features::TIMESTAMP_QUERY);
+        self.configure_draws(4000, 4000);
+        self.trial(32, warmup, 32, true, false).await;
+        let mut cases = CASES;
+        cases.rotate_left((round as usize * 2) % CASES.len());
+        let mut trials = vec![];
+        for (objects, draws) in cases {
+            self.configure_draws(objects, draws);
+            let mut run = self.trial(frames, 0, 32, true, false).await;
+            if timed {
+                // Keep query overhead out of throughput and CPU measurements.
+                let mut profile = self.trial(frames.min(256), 0, 32, true, true).await;
+                run["pass_ms"] = profile["gpu_ms"].take();
+            }
+            trials.push(run);
+        }
+        json!({"round":round,"warmup_ms":warmup,"trials":trials,"gpu":self.info})
+    }
+
     async fn trial(
         &self,
         frames: u32,

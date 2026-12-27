@@ -19,12 +19,29 @@ async function main() {
     preview.height = height;
     preview.ondblclick = () => preview.requestFullscreen();
   }
-  const viewer = await Viewer.open(preview, height, rounds > 0);
+  const viewer = await Viewer.open(preview, height, rounds > 0 || params.has("sweep"));
   if (token) {
     const adapter = await navigator.gpu.requestAdapter({powerPreference:"high-performance"});
     const {vendor, architecture, description, device, isFallbackAdapter} = adapter.info;
     if (isFallbackAdapter) throw Error("Software adapter");
     viewer.draw(0);
+    if (params.has("sweep")) {
+      const frames = Number(params.get("frames"));
+      let run = {};
+      if (frames === 0) {
+        for (const n of [1000,4000,10000]) {
+          for (const t of [0,600,1800]) {
+            await send(n+"-"+t+".bgra",await viewer.checked_capture(n,t));
+          }
+        }
+      } else {
+        run = JSON.parse(await viewer.sweep(frames,+params.get("warmup"),+params.get("sweep")));
+      }
+      run.browser = navigator.userAgent;
+      run.adapter_probe = {vendor, architecture, description, device, isFallbackAdapter};
+      await send("run.json",JSON.stringify(run));
+      return;
+    }
     if (rounds) {
       const result = JSON.parse(await viewer.diagnose(+params.get("frames"), +params.get("warmup"), rounds));
       result.browser = navigator.userAgent;

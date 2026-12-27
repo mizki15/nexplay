@@ -275,6 +275,12 @@ mod web {
     pub struct Viewer(pub(crate) Scene, pub(crate) Surface<'static>);
     #[wasm_bindgen]
     impl Viewer {
+        pub async fn sweep(&mut self, frames: u32, warmup: u32, round: u32) -> String {
+            self.0.sweep(frames, warmup, round).await.to_string()
+        }
+        pub async fn checked_capture(&mut self, n: u32, tick: u32) -> Vec<u8> {
+            self.0.checked_capture(n, tick).await
+        }
         pub async fn diagnose(&self, frames: u32, warmup: u32, rounds: u32) -> String {
             self.0.diagnose(frames, warmup, rounds).await.to_string()
         }

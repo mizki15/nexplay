@@ -7,9 +7,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic=False):
+def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic=False, sweep=None):
     token = secrets.token_hex(20)
     done = threading.Event()
+    allowed = {"0.bgra","600.bgra","1800.bgra","run.json","error.txt"}
+    if sweep is not None and frames == 0:
+        allowed.update(f"{n}-{t}.bgra" for n in [1000,4000,10000] for t in [0,600,1800])
 
     class Handler(SimpleHTTPRequestHandler):
         def __init__(self, *args):
@@ -22,7 +25,7 @@ def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic
             name = self.path.split("/")[-1]
             length = int(self.headers.get("Content-Length", "0"))
             if (self.path != f"/result/{token}/{name}"
-                    or name not in ("0.bgra", "600.bgra", "1800.bgra", "run.json", "error.txt")
+                    or name not in allowed
                     or not 0 < length <= 34_000_000):
                 self.send_error(400)
                 return
@@ -35,6 +38,8 @@ def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         url = f"http://127.0.0.1:{server.server_port}/?run={token}&frames={frames}&warmup={warmup}&height={height}&duration={duration}&diagnostic={int(diagnostic)}"
+        if sweep is not None:
+            url += f"&sweep={sweep}"
         cmd = [chrome, "--enable-gpu", "--no-first-run",
                "--no-default-browser-check", f"--user-data-dir={ROOT / '.tools/chrome-test'}", url]
         if duration:
