@@ -282,6 +282,12 @@ mod web {
         pub fn alpine(&mut self, mode: u32) {
             self.0.alpine(mode)
         }
+        pub fn spawn_player(&mut self, point: u32) {
+            self.0.spawn_player(point);
+        }
+        pub fn walk(&mut self, keys: u32, dt: f32) {
+            self.0.walk(keys, dt);
+        }
         pub fn viewpoint(&mut self, index: u32) {
             self.0.viewpoint(index);
         }

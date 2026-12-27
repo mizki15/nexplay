@@ -162,6 +162,76 @@ impl Mesh {
             }
         }
     }
+    // Joint 0 is the torso. Limbs rotate around hip and shoulder pivots in WGSL.
+    pub fn hiker(&mut self) -> std::ops::Range<u32> {
+        let first = self.indices.len() as u32;
+        let mut part = |joint: u32, center: [f32; 3], size: [f32; 3], rgb: u32| {
+            let base = self.vertices.len() as u32;
+            let scale = Vec3::from(size);
+            for j in 0..=8 {
+                let (a, b) = (TAU * j as f32 / 16.).sin_cos();
+                for i in 0..=12 {
+                    let (s, c) = (TAU * i as f32 / 12.).sin_cos();
+                    let n = Vec3::new(a * c, b, a * s);
+                    self.vertex(
+                        Vec3::from(center) + scale * n,
+                        (6 + joint) as f32,
+                        (n / scale).normalize(),
+                        rgb as f32,
+                    );
+                }
+                if j > 0 {
+                    self.strip(base + (j - 1) * 13, 12);
+                }
+            }
+        };
+        let coat = 0xf64f18;
+        let navy = 0x172b42;
+        let boot = 0x321f1b;
+        let gold = 0xffb624;
+        part(0, [0., 0.99, 0.], [0.262, 0.38, 0.18], coat);
+        part(0, [0., 1.29, 0.], [0.245, 0.115, 0.22], gold);
+        part(0, [0., 1.49, -0.018], [0.172, 0.197, 0.166], 0xe59e69);
+        part(0, [0., 1.51, 0.045], [0.183, 0.165, 0.158], boot);
+        part(0, [0., 1.62, 0.], [0.248, 0.041, 0.236], 0x6b351d);
+        part(0, [0., 1.663, 0.], [0.189, 0.122, 0.18], gold);
+        part(0, [0., 1.02, 0.173], [0.215, 0.295, 0.134], 0x155363);
+        part(0, [0., 0.964, 0.27], [0.154, 0.121, 0.07], 0x15898b);
+        part(0, [0., 1.242, 0.22], [0.275, 0.068, 0.074], 0xa4c9ad);
+        for (j, side) in [(1, -1.), (2, 1.)] {
+            part(0, [side * 0.112, 1.247, 0.228], [0.026, 0.074, 0.079], navy);
+            part(0, [side * 0.064, 1.514, -0.17], [0.016, 0.023, 0.012], navy);
+            part(j, [side * 0.119, 0.445, 0.], [0.111, 0.363, 0.117], navy);
+            part(j, [side * 0.119, 0.13, 0.], [0.115, 0.12, 0.127], boot);
+            part(
+                j,
+                [side * 0.119, 0.077, -0.052],
+                [0.122, 0.077, 0.181],
+                boot,
+            );
+            part(j, [side * 0.119, 0.221, 0.], [0.117, 0.036, 0.12], gold);
+            part(
+                j + 2,
+                [side * 0.276, 1.051, 0.],
+                [0.095, 0.244, 0.109],
+                coat,
+            );
+            part(
+                j + 2,
+                [side * 0.299, 0.835, -0.035],
+                [0.081, 0.137, 0.087],
+                coat,
+            );
+            part(
+                j + 2,
+                [side * 0.302, 0.702, -0.056],
+                [0.076, 0.09, 0.075],
+                navy,
+            );
+        }
+        first..self.indices.len() as u32
+    }
+
     pub fn build() -> Self {
         let mut m = Self {
             vertices: vec![],

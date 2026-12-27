@@ -13,6 +13,7 @@ struct App {
     state: Option<(Arc<Window>, wgpu::Surface<'static>, Scene)>,
     tick: u32,
     alpine_start: Option<std::time::Instant>,
+    play: bool,
     explore: bool,
     keys: u32,
     last: Option<std::time::Instant>,
@@ -59,9 +60,17 @@ impl ApplicationHandler for App {
         ));
         if let Some(m) = self.lod {
             scene.alpine(m);
+            if self.play {
+                scene.spawn_player(1);
+            }
             window.set_title("NEXPLAY / Alpine Run");
         } else if self.replay.is_none() {
-            if self.explore {
+            if self.play {
+                scene.alpine(4);
+                scene.spawn_player(1);
+                self.alpine_start = Some(std::time::Instant::now());
+                window.set_title("NEXPLAY / 徒歩   WASD 移動   矢印 視点   Space ジャンプ   Shift 走る   1–3 地点   Esc 終了");
+            } else if self.explore {
                 scene.alpine(4);
                 scene.viewpoint(1);
                 self.alpine_start = Some(std::time::Instant::now());
@@ -93,14 +102,14 @@ impl ApplicationHandler for App {
                 events.exit()
             }
             WindowEvent::Focused(false) => self.keys = 0,
-            WindowEvent::KeyboardInput { event, .. } if self.explore => {
+            WindowEvent::KeyboardInput { event, .. } if self.explore || self.play => {
                 use winit::keyboard::{KeyCode::*, PhysicalKey};
                 let PhysicalKey::Code(code) = event.physical_key else {
                     return;
                 };
                 let keys = [
                     KeyW, KeyS, KeyD, KeyA, KeyE, KeyQ, ArrowRight, ArrowLeft, ArrowUp, ArrowDown,
-                    ShiftLeft, ShiftRight,
+                    ShiftLeft, ShiftRight, Space,
                 ];
                 if let Some(i) = keys.iter().position(|k| *k == code) {
                     if event.state.is_pressed() {
@@ -111,16 +120,26 @@ impl ApplicationHandler for App {
                 }
                 if event.state.is_pressed() && !event.repeat {
                     if let Some(i) = [Digit1, Digit2, Digit3].iter().position(|k| *k == code) {
-                        self.state.as_mut().unwrap().2.viewpoint(i as u32 + 1);
+                        let scene = &mut self.state.as_mut().unwrap().2;
+                        if self.play {
+                            scene.spawn_player(i as u32 + 1);
+                        } else {
+                            scene.viewpoint(i as u32 + 1);
+                        }
                     }
                 }
             }
             WindowEvent::RedrawRequested => {
                 let (w, s, scene) = self.state.as_mut().unwrap();
-                if self.explore {
+                if self.explore || (self.play && self.replay.is_none()) {
                     let now = std::time::Instant::now();
                     if let Some(last) = self.last.replace(now) {
-                        scene.fly(self.keys, (now - last).as_secs_f32());
+                        let dt = (now - last).as_secs_f32();
+                        if self.play {
+                            scene.walk(self.keys, dt);
+                        } else {
+                            scene.fly(self.keys, dt);
+                        }
                     }
                 }
                 if let Some((replay, out)) = &mut self.replay {
@@ -334,6 +353,8 @@ fn main() {
         .unwrap()
         .run_app(&mut App {
             height,
+            play: mode.as_deref() == Some("--play")
+                || (lod.is_some() && args.next().as_deref() == Some("play")),
             explore: mode.as_deref() == Some("--explore"),
             full_size: mode.as_deref() == Some("--full-size"),
             replay,

@@ -1,7 +1,7 @@
 // Send only input changes to the Worker. A blur must cancel held keys.
 export function controls(send) {
   const codes=["KeyW","KeyS","KeyD","KeyA","KeyE","KeyQ","ArrowRight","ArrowLeft",
-               "ArrowUp","ArrowDown","ShiftLeft","ShiftRight"];
+               "ArrowUp","ArrowDown","ShiftLeft","ShiftRight","Space"];
   let keys=0;
   function key(e){
     if(e.type==="keydown" && (e.ctrlKey || e.altKey || e.metaKey)) return;

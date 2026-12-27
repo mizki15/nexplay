@@ -14,7 +14,7 @@ footer{color:#a7bdd7;font:14px monospace}pre{white-space:pre-wrap}
 canvas:fullscreen{object-fit:contain;border:0;border-radius:0;margin:0}
 form{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:16px}
 form[hidden]{display:none}select{background:#15233d;color:#e9f3ff;padding:6px;border:1px solid #354865;border-radius:6px}
-#flight{margin:18px 0;padding:14px 18px;border-left:3px solid #60edda;background:#102335;line-height:2}#alpine-links{margin-top:16px;line-height:2}.replay #alpine-links{display:none}
+#flight,#walk{margin:18px 0;padding:14px 18px;border-left:3px solid #60edda;background:#102335;line-height:2}#alpine-links{margin-top:16px;line-height:2}.replay #alpine-links{display:none}
 </style>
 <header><b>NEXPLAY</b><span>WEBGPU　 /　 S1</span></header>
 <canvas width="1280" height="720"></canvas>
@@ -27,7 +27,9 @@ form[hidden]{display:none}select{background:#15233d;color:#e9f3ff;padding:6px;bo
 </form>
 <div id="flight" hidden><b>自由探索</b>　WASD 移動　矢印 視点　E / Q 上下　Shift 加速<br>
 1　川の入口　　2　森の上空　　3　下流の水面</div>
-<div id="alpine-links"><a href="?height=1080&alpine=4&explore=1">自由探索</a>　<a href="?height=1080&alpine=4&explore=1&pacing=worker">探索 Worker</a>　Alpine Run　<a href="?height=1080&alpine=0">全件描画</a>　<a href="?height=1080&alpine=1">カリング</a>　<a href="?height=1080&alpine=2">即時LOD</a>　<a href="?height=1080&alpine=3">ヒステリシス</a>　<a href="?height=1080&alpine=4">＋クロスフェード</a>　<a href="?height=1080&alpine=4&pacing=worker">Worker版</a>　<a href="?height=1080&alpine=4&paced=1">負荷軽減</a>　<a href="?height=720">S1へ</a></div>
+<div id="walk" hidden><b>徒歩探索</b>　WASD 移動　矢印 視点　Space ジャンプ　Shift 走る<br>
+1　岩場　　2　森の小径　　3　川岸</div>
+<div id="alpine-links"><a href="?height=1080&alpine=4&play=1">徒歩探索</a>　<a href="?height=1080&alpine=4&play=1&pacing=worker">徒歩 Worker</a>　<a href="?height=1080&alpine=4&explore=1">自由探索</a>　<a href="?height=1080&alpine=4&explore=1&pacing=worker">探索 Worker</a>　Alpine Run　<a href="?height=1080&alpine=0">全件描画</a>　<a href="?height=1080&alpine=1">カリング</a>　<a href="?height=1080&alpine=2">即時LOD</a>　<a href="?height=1080&alpine=3">ヒステリシス</a>　<a href="?height=1080&alpine=4">＋クロスフェード</a>　<a href="?height=1080&alpine=4&pacing=worker">Worker版</a>　<a href="?height=1080&alpine=4&paced=1">負荷軽減</a>　<a href="?height=720">S1へ</a></div>
 <pre>WebGPU を初期化しています…</pre>
 <script type="module" src="./app.js"></script>
 </html>

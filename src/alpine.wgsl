@@ -1,4 +1,4 @@
-struct Camera { vp: mat4x4f, eye: vec4f, forward: vec4f, lod: vec4f }
+struct Camera { vp: mat4x4f, eye: vec4f, forward: vec4f, lod: vec4f, actor: vec4f, motion: vec4f }
 struct Vertex { pos: vec4f, normal: vec4f }
 @group(0) @binding(0) var<uniform> cam: Camera;
 @group(0) @binding(1) var<storage,read> vertices: array<Vertex>;
@@ -24,6 +24,25 @@ struct Out {
         let up=cross(right,cam.forward.xyz);
         let ray=cam.forward.xyz+(xy.x*1.777778*right+xy.y*up)*abs(cam.eye.w);
         return Out(vec4f(xy,0.999999,1.),cam.eye.xyz+ray*300.,vec3f(0,1,0),0u,tint,0u);
+    }
+    if kind>=6u {
+        let joint=kind-6u;
+        let arm=joint>2u;
+        let side=select(-1.,1.,joint%2u==1u);
+        let swing=select(cam.motion.y*0.55,0.52,cam.motion.z>0.);
+        let angle=select(0.,side*swing*select(1.,-1.,arm)-select(0.,cam.motion.z*0.85,arm),joint!=0u);
+        let pivot=select(0.73,1.22,arm);
+        let turn=mat2x2f(cos(angle),sin(angle),-sin(angle),cos(angle));
+        let yaw=cam.actor.w;
+        let rot=mat2x2f(cos(yaw),sin(yaw),-sin(yaw),cos(yaw));
+        let yz=turn*(p.yz-vec2f(pivot,0.));
+        let xz=rot*vec2f(p.x,yz.y);
+        p=cam.actor.xyz+vec3f(xz.x,yz.x+pivot,xz.y);
+        let nyz=turn*v.normal.yz;
+        let nxz=rot*vec2f(v.normal.x,nyz.y);
+        let rgb=u32(v.normal.w);
+        tint=vec3f(vec3u(rgb>>16u,(rgb>>8u)&255u,rgb&255u))/255.;
+        return Out(cam.vp*vec4f(p,1.),p,vec3f(nxz.x,nyz.x,nxz.y),kind,tint,0u);
     }
     var mask=0u;
     if kind>=4u {
@@ -100,6 +119,10 @@ const mist=vec3f(0.88,0.86,0.77);
         let reflection=clamp(1.+dir.y+(rip-0.75)*0.26,0.,1.);
         rgb=mix(vec3f(0.035,0.27,0.32),vec3f(0.52,0.81,0.91),reflection*reflection);
         rgb+=vec3f(0.65,0.65,0.54)*smoothstep(1.23,1.43,rip);
+    }
+    if cam.motion.x>0. && v.kind<=3u {
+        let d=length(p.xz-cam.actor.xz);
+        rgb*=1.-0.52*(1.-smoothstep(0.08,0.54,d))*exp(-abs(cam.actor.y-p.y));
     }
     let fog=1.-exp(-0.000039*dist*dist);
     return vec4f(mix(rgb,mist,fog),1.);

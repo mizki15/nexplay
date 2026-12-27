@@ -24,7 +24,8 @@ function scheduleControl() {
 async function main() {
   if (!navigator.gpu) throw Error("WebGPU が利用できません。localhost と GPU 設定を確認してください。");
   const height = Number(params.get("height") || 720);
-  const explore=!token && params.has("alpine") && params.has("explore");
+  const play=!token && params.has("alpine") && params.has("play");
+  const explore=!token && params.has("alpine") && (play || params.has("explore"));
   const paced=params.get("paced")==="1";
   const rounds = token ? Number(params.get("diagnostic")) : 0;
   const preview = document.querySelector("canvas");
@@ -38,8 +39,8 @@ async function main() {
     preview.ondblclick = () => preview.requestFullscreen();
   }
   if(explore) {
-    document.getElementById("flight").hidden=false;
-    for(const a of document.querySelectorAll("nav a")) a.href+="&explore=1";
+    document.getElementById(play?"walk":"flight").hidden=false;
+    for(const a of document.querySelectorAll("nav a")) a.href+=play?"&play=1":"&explore=1";
   }
   if (params.get("pacing")==="worker" && (token ? params.has("lodDisplay") : params.has("alpine"))) {
     if (!preview.transferControlToOffscreen) throw Error("OffscreenCanvas が必要です");
@@ -58,7 +59,7 @@ async function main() {
         a.href=a.href.replace("height=1080","height="+height);
     }
     const {workerView}=await import("./worker-view.js");
-    const result=await workerView(preview,height,mode,duration,+params.get("warmup"),button,status,scheduleControl,explore);
+    const result=await workerView(preview,height,mode,duration,+params.get("warmup"),button,status,scheduleControl,explore,play);
     if(token) await send("run.json",JSON.stringify({...result,controlMs}));
     return;
   }
@@ -266,7 +267,7 @@ async function main() {
   let keys=0;
   if(explore) controls(input=>{
     if(input.keys!==undefined) keys=input.keys;
-    if(input.point) viewer.viewpoint(input.point);
+    if(input.point) {if(play) viewer.spawn_player(input.point); else viewer.viewpoint(input.point);}
   });
   let running = true, tick = 0, last = null;
   const alpine = params.has("alpine");
@@ -277,7 +278,8 @@ async function main() {
     }
     if (running) {
       if (alpine) tick = advance(tick,last,now);
-      if(explore) viewer.fly(keys,last===null?0:(now-last)/1000);
+      if(play) viewer.walk(keys,last===null?0:(now-last)/1000);
+      else if(explore) viewer.fly(keys,last===null?0:(now-last)/1000);
       viewer.draw(Math.floor(tick));
       if (!alpine) tick++;
     }

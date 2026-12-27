@@ -3,7 +3,9 @@ use crate::alpine_mesh::{river, Mesh, COUNT};
 
 pub struct Alpine {
     pub mode: u32,
-    // Test-only projection multiplier with a frozen viewpoint.
+    pub(crate) player: Option<crate::player::Player>,
+    pub(crate) field: crate::player::Field,
+    avatar: std::ops::Range<u32>,
     flight: Option<crate::explore::Flight>,
     probe: Option<(u32, f32)>,
     pub triangles: [u32; 4],
@@ -19,7 +21,9 @@ pub struct Alpine {
 
 impl Alpine {
     pub fn new(device: &Device, mode: u32) -> Self {
-        let mesh = Mesh::build();
+        let mut mesh = Mesh::build();
+        let field = crate::player::Field::new(&mesh);
+        let avatar = mesh.hiker();
         let init = |data: &[u8], usage| {
             device.create_buffer_init(&util::BufferInitDescriptor {
                 label: None,
@@ -30,7 +34,7 @@ impl Alpine {
         let vertices = init(bytemuck::cast_slice(&mesh.vertices), BufferUsages::STORAGE);
         let index = init(bytemuck::cast_slice(&mesh.indices), BufferUsages::INDEX);
         let trees = init(bytemuck::cast_slice(&mesh.trees), BufferUsages::STORAGE);
-        let camera = init(&[0; 112], BufferUsages::UNIFORM | BufferUsages::COPY_DST);
+        let camera = init(&[0; 144], BufferUsages::UNIFORM | BufferUsages::COPY_DST);
         let ids = init(
             bytemuck::cast_slice(
                 &(0..COUNT)
@@ -112,6 +116,9 @@ impl Alpine {
         Self {
             mode,
             flight: None,
+            field,
+            avatar,
+            player: None,
             probe: None,
             triangles,
             pipeline,
@@ -143,21 +150,34 @@ impl Alpine {
         );
         let target = Vec3::new(river(z - 17.), 2.6, z - 17.);
         let (eye, target) = self.flight.map_or((eye, target), |f| f.pose());
+        let (eye, target) = self
+            .player
+            .as_ref()
+            .map_or((eye, target), |p| p.pose(&self.field));
         let forward = (target - eye).normalize();
         let fov = 57f32.to_radians();
         let vp = Mat4::perspective_rh(fov, 16. / 9., 0.15, 240.)
             * Mat4::look_at_rh(eye, target, Vec3::Y);
-        let mut data = [0f32; 28];
+        let mut data = [0f32; 36];
+        if let Some(p) = &self.player {
+            data[28..32].copy_from_slice(&p.pos.extend(p.facing).to_array());
+            data[32..].copy_from_slice(&[
+                1.,
+                p.stride.sin(),
+                if p.grounded { 0. } else { 1. },
+                p.speed_y,
+            ]);
+        }
         data[..16].copy_from_slice(&vp.to_cols_array());
         data[16..20].copy_from_slice(
             &eye.extend((fov * 0.5).tan() * if self.mode >= 2 { 1. } else { -1. })
                 .to_array(),
         );
-        data[24..].copy_from_slice(&[self.mode as f32, (tick % 2000) as f32, scale, 0.]);
+        data[24..28].copy_from_slice(&[self.mode as f32, (tick % 2000) as f32, scale, 0.]);
         data[20..24].copy_from_slice(&forward.extend(t * 30.).to_array());
         scene
             .queue
-            .write_buffer(&self.camera, 0, bytemuck::bytes_of(&data));
+            .write_buffer(&self.camera, 0, bytemuck::cast_slice(&data));
         let mut enc = scene.device.create_command_encoder(&Default::default());
         if self.mode != 0 {
             for offset in [4, 24, 44] {
@@ -205,6 +225,9 @@ impl Alpine {
             pass.set_index_buffer(self.index.slice(..), IndexFormat::Uint32);
             let start = self.triangles[0] * 3;
             pass.draw_indexed(0..start, 0, 0..1);
+            if self.player.is_some() {
+                pass.draw_indexed(self.avatar.clone(), 0, 0..1);
+            }
             if self.mode == 0 {
                 pass.draw_indexed(start..start + self.triangles[1] * 3, 0, 0..COUNT);
             } else {
@@ -225,6 +248,14 @@ impl Scene {
         self.world = Some(Alpine::new(&self.device, mode));
     }
 
+    pub fn spawn_player(&mut self, point: u32) {
+        let w = self.world.as_mut().unwrap();
+        w.player = Some(crate::player::Player::spawn(&w.field, point));
+    }
+    pub fn walk(&mut self, keys: u32, dt: f32) {
+        let w = self.world.as_mut().unwrap();
+        w.player.as_mut().unwrap().advance(&w.field, keys, dt);
+    }
     pub fn viewpoint(&mut self, index: u32) {
         if let Some(world) = self.world.as_mut() {
             world.flight = (index != 0).then(|| crate::explore::Flight::viewpoint(index));

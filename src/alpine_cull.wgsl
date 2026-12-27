@@ -1,4 +1,4 @@
-struct Camera { vp: mat4x4f, eye: vec4f, forward: vec4f, lod: vec4f }
+struct Camera { vp: mat4x4f, eye: vec4f, forward: vec4f, lod: vec4f, actor: vec4f, motion: vec4f }
 struct Draw { indices:u32, count:atomic<u32>, first:u32, base:i32, start:u32 }
 @group(0) @binding(0) var<uniform> cam:Camera;
 @group(0) @binding(1) var<storage,read> trees:array<vec4f>;
@@ -24,6 +24,12 @@ fn select_lod(@builtin(global_invocation_id) id:vec3u){
     if outside(m[3]+m[0],center,extent)||outside(m[3]-m[0],center,extent)
        ||outside(m[3]+m[1],center,extent)||outside(m[3]-m[1],center,extent)
        ||outside(m[2],center,extent)||outside(m[3]-m[2],center,extent){return;}
+    // Cut away foliage between the follow camera and the avatar.
+    if cam.motion.x>0. {
+        let line=cam.eye.xz-cam.actor.xz;
+        let u=dot(tree.xz-cam.actor.xz,line)/dot(line,line);
+        if u>0. && u<1.45 && distance(tree.xz,cam.actor.xz+u*line)<1.65*tree.w+0.32 {return;}
+    }
     var level=0u;
     if cam.eye.w>0. {
         let projected=cam.lod.z*8.4*tree.w/(2.*cam.eye.w*max(0.01,dot(m[3],center)));

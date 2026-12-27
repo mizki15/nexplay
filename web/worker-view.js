@@ -1,7 +1,7 @@
 import {controls} from "./explore.js";
 // Keep all animation scheduling, simulation and GPU calls off the UI thread.
 // The window only reports focus changes and forwards pause/resume commands.
-export function workerView(canvas,height,mode,duration,warmup,button,status,onReady,explore){
+export function workerView(canvas,height,mode,duration,warmup,button,status,onReady,explore,play){
   const worker=new Worker(new URL("./alpine-worker.js",import.meta.url),{type:"module"});
   let interruptions=0;
   const check=()=>{if(document.hidden || !document.hasFocus()) interruptions++;};
@@ -34,6 +34,6 @@ export function workerView(canvas,height,mode,duration,warmup,button,status,onRe
         browser:navigator.userAgent,dpr:devicePixelRatio,viewport:[innerWidth,innerHeight],interruptions});
     };
     const surface=canvas.transferControlToOffscreen();
-    worker.postMessage({canvas:surface,height,mode,duration,warmup},[surface]);
+    worker.postMessage({canvas:surface,height,mode,duration,warmup,play},[surface]);
   });
 }
