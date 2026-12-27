@@ -61,7 +61,7 @@ impl ApplicationHandler for App {
             out.height,
         ));
         if let Some(r) = &self.runtime {
-            window.set_title(&format!("NEXPLAY / {} [dev]", r.title));
+            window.set_title(&format!("NEXPLAY / {}", r.title));
         } else if let Some(m) = self.lod {
             scene.alpine(m);
             if self.play {

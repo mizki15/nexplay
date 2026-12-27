@@ -34,7 +34,7 @@ impl Session {
 }
 pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
     let args = args.iter().map(String::as_str).collect::<Vec<_>>();
-    let (package, opts) = match args.as_slice() {
+    let (package, opts, trust) = match args.as_slice() {
         ["pack", src, "--out", out] => {
             package::pack(Path::new(src), Path::new(out))?;
             return Ok(None);
@@ -46,16 +46,19 @@ pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
         ["run", "--url", url, "--key", key, "--ca", ca, opts @ ..] => (
             secure::online(url, Path::new(key), Some(Path::new(ca)))?,
             opts,
+            "signed",
         ),
         ["run", "--url", url, "--key", key, opts @ ..] => {
-            (secure::online(url, Path::new(key), None)?, opts)
+            (secure::online(url, Path::new(key), None)?, opts, "signed")
         }
         ["run", "--cached", hash, "--key", key, opts @ ..] => {
-            (secure::cached(hash, Path::new(key))?, opts)
+            (secure::cached(hash, Path::new(key))?, opts, "signed")
         }
-        ["run", "--manifest", path, "--dev", opts @ ..] => (package::local(Path::new(path))?, opts),
-        ["run", "--url", url, "--dev", opts @ ..] => (delivery::online(url)?, opts),
-        ["run", "--cached", hash, "--dev", opts @ ..] => (delivery::offline(hash)?, opts),
+        ["run", "--manifest", path, "--dev", opts @ ..] => {
+            (package::local(Path::new(path))?, opts, "dev")
+        }
+        ["run", "--url", url, "--dev", opts @ ..] => (delivery::online(url)?, opts, "dev"),
+        ["run", "--cached", hash, "--dev", opts @ ..] => (delivery::offline(hash)?, opts, "dev"),
         _ => anyhow::bail!(concat!(
             "usage: pack DIR --out NEW_DIR | validate MANIFEST | ",
             "run (--manifest PATH | --url URL | --cached SHA256) ",
@@ -95,7 +98,7 @@ pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
         return Ok(None);
     }
     Ok(Some(Session {
-        title: package.title,
+        title: format!("[{trust}] {}", package.title),
         materials: package.materials,
         guest,
         next: 0,
