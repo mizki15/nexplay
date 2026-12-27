@@ -152,7 +152,6 @@ async function main() {
         viewer.alpine(Number(params.get("lodDisplay")));
         status.hidden=true;
       }
-      if (probe) console.info("NEXPLAY start",document.visibilityState,document.hasFocus());
       const result = await new Promise((resolve,reject) => {
         function frame(time) {
           try {

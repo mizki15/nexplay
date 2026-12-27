@@ -128,8 +128,8 @@ def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic
                     if proc.poll() is not None:
                         raise RuntimeError(f"Chrome exited. See {dest}/chrome.log")
                 else:
-                    raise TimeoutError("Chrome exceeded 180 seconds")
-                if trace:
+                    raise TimeoutError(f"Chrome benchmark timed out. See {dest}/chrome.log")
+                if trace and not (dest/"error.txt").exists():
                     import time
                     for _ in range(60):
                         file=dest/"trace.json"
