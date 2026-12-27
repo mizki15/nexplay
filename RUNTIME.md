@@ -4,7 +4,7 @@
 
 Windows版ホストがWasmtimeでゲームロジックを実行し、受け取った命令を検証してwgpuで描画します。現在の描画プロファイル `builtin_cube_v1` は単位立方体とRGBパレットを使います。任意のシェーダー、外部モデル、PBRには未対応です。
 
-**自分でビルドした信頼できるコードだけを実行してください。** SHA-256で内容の一致を確認できますが、配布者の身元は保証できません。公開URL、署名検証、OSプロセスの隔離、コンパイル時間の制限は未実装です。開発用HTTPサーバーも自分で起動したものを使ってください。
+**配信者の公開鍵は、パッケージとは独立した信頼できる経路で入手してください。** HTTPS配信には `--key` を指定します。`--dev` は署名を検証しないため、自作のローカルファイルや自分で起動したループバックサーバーだけに使ってください。
 
 ## 作成と起動
 
@@ -19,9 +19,61 @@ $nx = "./target/release/nexplay.exe"
 
 - 入力フォルダーには [project.json](examples/benchmark/project.json)、[scene.json](examples/benchmark/scene.json)、game.wasm を置きます。game_id は小文字英数字とハイフンで構成した名前をドットで区切り、game_version はSemVerで指定します。
 - pack は配布用の2ファイルと、サイズ、SHA-256、実行条件を記録した manifest.json を生成します。シーンとマニフェストの上限は各256 KiB、Wasmは16 MiBです。パレットは1〜256色、各成分は0〜1です。
-- validate は形式、整合性、Wasmのコンパイルと必須エクスポートの型を検証します。ゲストコードの実行は run --dev の段階で始まります。エラーが発生した場合は非ゼロで終了します。
+- validate は形式、整合性、Wasmのコンパイルと必須エクスポートの型を検証します。署名確認は行いません。ゲストコードの実行は run の段階で始まります。エラーが発生した場合は非ゼロで終了します。
 
-## URL配信とオフライン起動
+## HTTPSで署名済みパッケージを配信する
+
+### 配信者の手順
+
+OpenSSL 3でEd25519鍵を準備します。初回のみ、リポジトリや公開ディレクトリの外に新しい鍵保管用フォルダーを作成します。既存の鍵がある場合は生成を省略してください。秘密鍵は暗号化し、パスフレーズを安全に管理します。
+
+```powershell
+$keys = Join-Path $HOME "nexplay-publisher"
+New-Item -ItemType Directory -Path $keys -ErrorAction Stop
+openssl genpkey -algorithm ED25519 -aes-256-cbc -out "$keys/signing.pem"
+openssl pkey -in "$keys/signing.pem" -pubout -outform DER -out "$keys/publisher.der"
+Get-FileHash "$keys/publisher.der" -Algorithm SHA256
+```
+
+pack の後に署名します。秘密鍵は配信サーバーにも渡しません。
+
+```powershell
+openssl pkeyutl -sign -rawin -inkey "$keys/signing.pem" -in target/wave/manifest.json -out target/wave/manifest.sig
+openssl pkeyutl -verify -rawin -pubin -keyform DER -inkey "$keys/publisher.der" -in target/wave/manifest.json -sigfile target/wave/manifest.sig
+```
+
+検証が成功した場合だけ、manifest.json、manifest.sig、game.wasm、scene.json の4ファイルを同一のHTTPSディレクトリに配置します。署名対象はmanifest.jsonのバイト列そのものです。再整形や改行変換は避け、更新時はファイルを再パッケージ化して署名し直してください。
+
+### 利用者の手順
+
+事前に確認した公開鍵を指定します。以下のURLと鍵パスは例です。公開鍵のSHA-256は配信者から別経路で受け取った値と照合してください。
+
+```powershell
+$nx = "./target/release/nexplay.exe"
+$url = "https://downloads.example.org/wave/manifest.json"
+$key = "$HOME/nexplay-publisher/publisher.der"
+Get-FileHash $key -Algorithm SHA256
+& $nx run --url $url --key $key --ticks 2000
+& $nx run --url $url --key $key
+```
+
+オフラインでは起動ログの manifest_sha256 を指定します。キャッシュ内の署名と各ファイルのハッシュを再検証します。
+
+```powershell
+$hash = Read-Host "manifest_sha256"
+& $nx run --cached $hash --key $key
+```
+
+HTTPSでは証明書とホスト名を確認し、リダイレクト、プロキシ、URL内の認証情報・クエリ・フラグメント、圧縮転送を使いません。プライベートCAは `--key $key --ca path/to/ca.pem` の順に指定します。指定時はそのCAだけを信頼します。接続は5秒、各リクエストは20秒で打ち切ります。署名が確認できるまでWasmとシーンを取得しません。自動で開発モードに切り替わることもありません。
+
+### Windows版の隔離と制約
+
+- Wasmの解析、コンパイル、初期化、tickは別プロセスで行います。親はサイズ制限のあるパイプで通信し、描画命令を検証してから状態に反映します。配信、キャッシュ、GPUは親が管理します。
+- 子はWindowsの低整合性レベルに下げてトークンの特権を無効化します。Job Objectで同時1プロセス、プロセスメモリ512 MiBに制限し、親の終了時に子を終了します。制限を設定できない場合は起動を中止します。コンパイル応答の期限は15秒、初期化と各tickは2秒です。
+- WasmにWASIやファイル、ネットワーク用のインポートは提供しません。低整合性レベルとJob Objectだけでは、ランタイム自体が侵害された場合の読み取りや通信をOSレベルで全面的に遮断できません。AppContainerは未使用です。
+- `[signed]` は指定鍵で署名を確認したことを示します。その鍵で署名された他の作品や旧版も受理します。鍵の失効確認、ロールバック防止、配信元ごとの鍵の自動管理は未実装です。
+
+## 開発用HTTP配信とオフライン起動
 
 別のターミナルで配布フォルダーだけを公開します。
 
@@ -76,10 +128,13 @@ Wasm32リトルエンディアン、非共有メモリ1個、最大値の宣言�
 ```powershell
 cargo test --release --locked -- --include-ignored
 python tests/package.py
+python tests/secure.py
 node tests/wave.mjs target/wave/game.wasm
 ./target/release/nexplay.exe run --manifest target/wave/manifest.json --dev --ticks 2000 --capture target/final.bgra
 ```
 
 Rust直接実行、Wasmtime、Node.jsのV8で、無入力2,000 tick分の出力バイト列を順にSHA-256へ渡し、[共通の期待値](tests/wave.sha256) と照合します。ブラウザ描画の比較は含みません。Pythonテストは改変、キャッシュ再利用、部分再取得、オフライン起動も確認します。
 
-`--ticks` の elapsed_ms はゲストの呼び出し、メモリ転送、ホストの検証・状態更新、ハッシュ計算を含みます。コンパイル、初期化、GPU描画は含みません。`--capture` は最後の状態を1回だけ描画して新規ファイルに保存します。形式は既定で1280×720のBGRA8です。環境変数 `NEXPLAY_HEIGHT` に1080または2160も指定できます。
+`--ticks` の elapsed_ms はゲストの呼び出し、プロセス間通信、メモリ転送、ホストの検証・状態更新、ハッシュ計算を含みます。コンパイル、初期化、GPU描画は含みません。`--capture` は最後の状態を1回だけ描画して新規ファイルに保存します。形式は既定で1280×720のBGRA8です。環境変数 `NEXPLAY_HEIGHT` に1080または2160も指定できます。
+
+Windowsでの tests/secure.py にはOpenSSL 3とPythonが必要です。テストごとに一時鍵とローカルHTTPSサーバーを作成し、証明書、署名、改ざん、実行予算、低整合性レベル、親子の異常終了を検証します。OSの信頼ストアは変更しません。

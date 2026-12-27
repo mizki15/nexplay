@@ -1,8 +1,16 @@
 # NEXPLAY
 
-NEXPLAYは、外部のWebAssemblyパッケージを読み込み、ホスト側で3Dシーンを描画するランタイムです。現在はWindows開発版で、信頼できる自作パッケージを対象にしています。既存のゲームシーンはネイティブ版とブラウザ版を比較するベンチマークとして使います。
+NEXPLAYは、外部のWebAssemblyパッケージを読み込み、ホスト側で3Dシーンを描画するランタイムです。Windows開発版では、HTTPSで取得したパッケージのEd25519署名を確認し、Wasmを低整合性の子プロセスで実行します。既存のゲームシーンはネイティブ版とブラウザ版を比較するベンチマークとして使います。
 
-## NEXPLAYでパッケージを起動する
+## 署名済みパッケージを起動する
+
+ビルド後、信頼できる経路で入手した配信者の公開鍵を指定します。[配信・署名・隔離の手順と制約](RUNTIME.md) を確認してください。
+
+```powershell
+./target/release/nexplay.exe run --url https://downloads.example.org/wave/manifest.json --key publisher.der
+```
+
+## ローカル開発用のサンプルを起動する
 
 Rustと `wasm32-unknown-unknown` ターゲットを用意し、リポジトリ直下で実行します。初回ビルドでWasmtimeなどの依存関係を取得します。
 
