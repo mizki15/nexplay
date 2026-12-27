@@ -103,7 +103,13 @@ def main():
             key=f"{name}-{h}"
             for attempt in range(3):
                 print(key,attempt,flush=True)
-                s=display(root/f"{key}-{attempt}",name,h,args.seconds)
+                try:
+                    s=display(root/f"{key}-{attempt}",name,h,args.seconds)
+                except (TimeoutError,RuntimeError) as e:
+                    if (not isinstance(e,TimeoutError) and "animation did not start" not in str(e)) or attempt==2:
+                        raise
+                    print("No browser response; relaunching",flush=True)
+                    continue
                 print(s,flush=True)
                 if s["valid"]:
                     results[key]=s

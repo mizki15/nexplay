@@ -87,8 +87,13 @@ const mist=vec3f(0.88,0.86,0.77);
         if (rank<(v.mask&7u)) != ((v.mask&16u)!=0u) {discard;}
     }
     // Clip overhanging boughs at head height, retaining the solid trunk.
-    if cam.motion.x>0. && v.kind==5u && distance(v.pos.xz,cam.actor.xz)<0.82 &&
-       v.pos.y<cam.actor.y+2.12 {discard;}
+    if cam.motion.x>0. && v.kind==5u {
+        let focus=cam.actor.xyz+vec3f(0.,1.13,0.);
+        let offset=v.pos-focus;
+        let front=dot(offset,-cam.forward.xyz);
+        let lateral=length(offset+front*cam.forward.xyz);
+        if front> -0.24 && lateral<1.07 {discard;}
+    }
     let delta=v.pos-cam.eye.xyz;
     let dir=normalize(delta);
     let dist=length(delta);

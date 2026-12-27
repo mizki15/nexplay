@@ -199,8 +199,14 @@ async function main() {
       if(tracking) performance.mark("nex-clock");
       scheduleControl();
       const result = await new Promise((resolve,reject) => {
+        let first=true;
+        if(params.has("playerRun")){
+          console.info("player ready",document.visibilityState,document.hasFocus());
+          setTimeout(()=>{if(first) reject(Error("Player animation did not start"));},6500);
+        }
         function frame(time) {
           try {
+            first=false;
             if(tracking){
               const now=performance.now();
               if(previous && now-previous>50) performance.mark("nex-gap-"+(now-previous).toFixed(2));

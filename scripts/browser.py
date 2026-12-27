@@ -118,12 +118,16 @@ def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic
         if lod is not None:
             edge=Path(chrome).name.lower()=="msedge.exe"
             profile=ROOT/".tools"/("edge-display" if edge else "lod-display")
+            if player:
+                profile=ROOT/".tools"/("player-edge" if edge else "player-chrome")
             cmd[-2:] = [f"--user-data-dir={profile}","--enable-logging=stderr",
                         "--start-fullscreen",url]
         elif duration:
             cmd[-1:] = ["--start-maximized", "--app=" + url]
         else:
             cmd.insert(1,"--headless=new")
+        if player and duration:
+            cmd.insert(1,"--disable-features=CalculateNativeWinOcclusion")
         if Path(chrome).name.lower()=="msedge.exe":
             if lod is None:
                 cmd=[f"--user-data-dir={ROOT / '.tools/edge-check'}" if x.startswith("--user-data-dir=") else x for x in cmd]
