@@ -1,3 +1,4 @@
+import {controls} from "./explore.js";
 import {advance} from "./preview-clock.js";
 import init, { Viewer, Replay } from "./pkg/nexplay.js";
 const status = document.querySelector("pre");
@@ -23,6 +24,7 @@ function scheduleControl() {
 async function main() {
   if (!navigator.gpu) throw Error("WebGPU が利用できません。localhost と GPU 設定を確認してください。");
   const height = Number(params.get("height") || 720);
+  const explore=!token && params.has("alpine") && params.has("explore");
   const paced=params.get("paced")==="1";
   const rounds = token ? Number(params.get("diagnostic")) : 0;
   const preview = document.querySelector("canvas");
@@ -34,6 +36,10 @@ async function main() {
     preview.width = height * 16 / 9;
     preview.height = height;
     preview.ondblclick = () => preview.requestFullscreen();
+  }
+  if(explore) {
+    document.getElementById("flight").hidden=false;
+    for(const a of document.querySelectorAll("nav a")) a.href+="&explore=1";
   }
   if (params.get("pacing")==="worker" && (token ? params.has("lodDisplay") : params.has("alpine"))) {
     if (!preview.transferControlToOffscreen) throw Error("OffscreenCanvas が必要です");
@@ -52,7 +58,7 @@ async function main() {
         a.href=a.href.replace("height=1080","height="+height);
     }
     const {workerView}=await import("./worker-view.js");
-    const result=await workerView(preview,height,mode,duration,+params.get("warmup"),button,status,scheduleControl);
+    const result=await workerView(preview,height,mode,duration,+params.get("warmup"),button,status,scheduleControl,explore);
     if(token) await send("run.json",JSON.stringify({...result,controlMs}));
     return;
   }
@@ -64,6 +70,16 @@ async function main() {
     const {vendor, architecture, description, device, isFallbackAdapter} = adapter.info;
     if (isFallbackAdapter) throw Error("Software adapter");
     viewer.draw(0);
+    if(params.has("flightCheck")){
+      viewer.alpine(4);
+      for(const [point,tick] of [[1,0],[2,600],[3,1800]]){
+        viewer.viewpoint(point);
+        for(let i=0;i<30;i++) viewer.fly(1|4|16|64,1/60);
+        await send(tick+".bgra",await viewer.capture(tick));
+      }
+      await send("run.json",JSON.stringify({vendor,architecture}));
+      return;
+    }
     if (params.has("lodProbe")) {
       const plan=await (await fetch("/plan/"+token)).json();
       let last=-1;
@@ -247,6 +263,11 @@ async function main() {
       link.href = url.href;
     }
   }
+  let keys=0;
+  if(explore) controls(input=>{
+    if(input.keys!==undefined) keys=input.keys;
+    if(input.point) viewer.viewpoint(input.point);
+  });
   let running = true, tick = 0, last = null;
   const alpine = params.has("alpine");
   function animate(now) {
@@ -256,6 +277,7 @@ async function main() {
     }
     if (running) {
       if (alpine) tick = advance(tick,last,now);
+      if(explore) viewer.fly(keys,last===null?0:(now-last)/1000);
       viewer.draw(Math.floor(tick));
       if (!alpine) tick++;
     }

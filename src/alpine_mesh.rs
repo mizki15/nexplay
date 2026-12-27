@@ -13,7 +13,7 @@ pub fn river(z: f32) -> f32 {
     6. * (z * 0.074).sin() + 2.5 * (z * 0.143).cos()
 }
 
-fn ground(x: f32, z: f32) -> f32 {
+pub(crate) fn ground(x: f32, z: f32) -> f32 {
     let bank = (x - river(z)).abs() - 4.5;
     let waves = (x * 0.29 + z * 0.12).sin() + (z * 0.39 - x * 0.08).cos() * 0.5;
     let slope = bank.max(0.);

@@ -5,6 +5,7 @@ mod cull;
 use cull::Culling;
 pub use cull::Path;
 mod display;
+mod explore;
 mod replay;
 mod timing;
 mod workload;
@@ -279,6 +280,12 @@ mod web {
     impl Viewer {
         pub fn alpine(&mut self, mode: u32) {
             self.0.alpine(mode)
+        }
+        pub fn viewpoint(&mut self, index: u32) {
+            self.0.viewpoint(index);
+        }
+        pub fn fly(&mut self, keys: u32, dt: f32) {
+            self.0.fly(keys, dt);
         }
         pub fn lod_probe(&mut self, pose: u32, scale: f32) {
             self.0.lod_probe(pose, scale)

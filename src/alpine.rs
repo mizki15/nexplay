@@ -4,6 +4,7 @@ use crate::alpine_mesh::{river, Mesh, COUNT};
 pub struct Alpine {
     pub mode: u32,
     // Test-only projection multiplier with a frozen viewpoint.
+    flight: Option<crate::explore::Flight>,
     probe: Option<(u32, f32)>,
     pub triangles: [u32; 4],
     pipeline: RenderPipeline,
@@ -110,6 +111,7 @@ impl Alpine {
         let triangles = mesh.ranges.map(|r| (r.end - r.start) / 3);
         Self {
             mode,
+            flight: None,
             probe: None,
             triangles,
             pipeline,
@@ -140,6 +142,7 @@ impl Alpine {
             z,
         );
         let target = Vec3::new(river(z - 17.), 2.6, z - 17.);
+        let (eye, target) = self.flight.map_or((eye, target), |f| f.pose());
         let forward = (target - eye).normalize();
         let fov = 57f32.to_radians();
         let vp = Mat4::perspective_rh(fov, 16. / 9., 0.15, 240.)
@@ -220,6 +223,17 @@ impl Scene {
         assert!(mode <= 4);
         self.culling = None;
         self.world = Some(Alpine::new(&self.device, mode));
+    }
+
+    pub fn viewpoint(&mut self, index: u32) {
+        if let Some(world) = self.world.as_mut() {
+            world.flight = (index != 0).then(|| crate::explore::Flight::viewpoint(index));
+        }
+    }
+    pub fn fly(&mut self, keys: u32, dt: f32) {
+        if let Some(f) = self.world.as_mut().and_then(|w| w.flight.as_mut()) {
+            f.step(keys, dt);
+        }
     }
 
     pub fn lod_probe(&mut self, pose: u32, scale: f32) {

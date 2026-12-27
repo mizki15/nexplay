@@ -13,6 +13,9 @@ struct App {
     state: Option<(Arc<Window>, wgpu::Surface<'static>, Scene)>,
     tick: u32,
     alpine_start: Option<std::time::Instant>,
+    explore: bool,
+    keys: u32,
+    last: Option<std::time::Instant>,
     height: u32,
     full_size: bool,
     lod: Option<u32>,
@@ -58,7 +61,12 @@ impl ApplicationHandler for App {
             scene.alpine(m);
             window.set_title("NEXPLAY / Alpine Run");
         } else if self.replay.is_none() {
-            if let Ok(m) = std::env::var("NEXPLAY_ALPINE") {
+            if self.explore {
+                scene.alpine(4);
+                scene.viewpoint(1);
+                self.alpine_start = Some(std::time::Instant::now());
+                window.set_title("NEXPLAY / 探索   WASD 移動   矢印 視点   E/Q 上下   Shift 加速   1–3 地点   Esc 終了");
+            } else if let Ok(m) = std::env::var("NEXPLAY_ALPINE") {
                 scene.alpine(m.parse().unwrap());
                 window.set_title("NEXPLAY / Alpine Run");
                 self.alpine_start = Some(std::time::Instant::now());
@@ -84,8 +92,37 @@ impl ApplicationHandler for App {
             {
                 events.exit()
             }
+            WindowEvent::Focused(false) => self.keys = 0,
+            WindowEvent::KeyboardInput { event, .. } if self.explore => {
+                use winit::keyboard::{KeyCode::*, PhysicalKey};
+                let PhysicalKey::Code(code) = event.physical_key else {
+                    return;
+                };
+                let keys = [
+                    KeyW, KeyS, KeyD, KeyA, KeyE, KeyQ, ArrowRight, ArrowLeft, ArrowUp, ArrowDown,
+                    ShiftLeft, ShiftRight,
+                ];
+                if let Some(i) = keys.iter().position(|k| *k == code) {
+                    if event.state.is_pressed() {
+                        self.keys |= 1 << i;
+                    } else {
+                        self.keys &= !(1 << i);
+                    }
+                }
+                if event.state.is_pressed() && !event.repeat {
+                    if let Some(i) = [Digit1, Digit2, Digit3].iter().position(|k| *k == code) {
+                        self.state.as_mut().unwrap().2.viewpoint(i as u32 + 1);
+                    }
+                }
+            }
             WindowEvent::RedrawRequested => {
-                let (w, s, scene) = self.state.as_ref().unwrap();
+                let (w, s, scene) = self.state.as_mut().unwrap();
+                if self.explore {
+                    let now = std::time::Instant::now();
+                    if let Some(last) = self.last.replace(now) {
+                        scene.fly(self.keys, (now - last).as_secs_f32());
+                    }
+                }
                 if let Some((replay, out)) = &mut self.replay {
                     if let Some(result) =
                         replay.frame(scene, s, w.has_focus() && w.is_minimized() != Some(true))
@@ -120,6 +157,22 @@ fn main() {
             let mut scene = Scene::create(&instance(), None, height, true, H).await;
             let result = scene.alpine_scan(frames, warm, plan).await;
             std::fs::write(dir.join("run.json"), result.to_string()).unwrap();
+        });
+        return;
+    }
+    if mode.as_deref() == Some("--flight-check") {
+        let dir = std::path::PathBuf::from(args.next().unwrap());
+        pollster::block_on(async {
+            let mut scene = Scene::at(&instance(), None, height).await;
+            scene.alpine(4);
+            for (point, tick) in [(1, 0), (2, 600), (3, 1800)] {
+                scene.viewpoint(point);
+                for _ in 0..30 {
+                    scene.fly(1 | 4 | 16 | 64, 1. / 60.);
+                }
+                std::fs::write(dir.join(format!("{tick}.bgra")), scene.capture(tick).await)
+                    .unwrap();
+            }
         });
         return;
     }
@@ -281,6 +334,7 @@ fn main() {
         .unwrap()
         .run_app(&mut App {
             height,
+            explore: mode.as_deref() == Some("--explore"),
             full_size: mode.as_deref() == Some("--full-size"),
             replay,
             lod,
