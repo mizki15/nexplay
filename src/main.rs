@@ -81,6 +81,30 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let height = std::env::var("NEXPLAY_HEIGHT").map_or(H, |v| v.parse().unwrap());
     let mode = args.next();
+    if mode.as_deref() == Some("--batches") {
+        let dir = std::path::PathBuf::from(args.next().unwrap());
+        let frames = args.next().unwrap().parse().unwrap();
+        let warm = args.next().unwrap().parse().unwrap();
+        let plan: Vec<[u32; 2]> =
+            serde_json::from_slice(&std::fs::read(dir.join("plan.json")).unwrap()).unwrap();
+        pollster::block_on(async {
+            let mut scene = Scene::create(&instance(), None, height, true, H).await;
+            if frames == 0 {
+                let draws: Vec<_> = plan.iter().map(|p| p[0]).collect();
+                for t in TICKS {
+                    std::fs::write(
+                        dir.join(format!("{t}.bgra")),
+                        scene.fixed_capture(&draws, t).await,
+                    )
+                    .unwrap();
+                }
+            } else {
+                let data = scene.batch_scan(frames, warm, &plan).await;
+                std::fs::write(dir.join("run.json"), data.to_string()).unwrap();
+            }
+        });
+        return;
+    }
     if mode.as_deref() == Some("--sweep") {
         let dir = std::path::PathBuf::from(args.next().unwrap());
         let frames = args.next().unwrap().parse().unwrap();

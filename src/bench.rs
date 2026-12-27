@@ -94,6 +94,43 @@ impl Scene {
         pixels
     }
 
+    pub async fn fixed_capture(&mut self, draws: &[u32], tick: u32) -> Vec<u8> {
+        self.configure_draws(10000, 1);
+        let reference = self.capture(tick).await;
+        for &d in draws {
+            self.configure_draws(10000, d);
+            assert!(
+                reference == self.capture(tick).await,
+                "draw partition {d} changed tick {tick}"
+            );
+        }
+        reference
+    }
+
+    pub async fn batch_scan(&mut self, frames: u32, warmup: u32, plan: &[[u32; 2]]) -> Value {
+        assert!((32..=2000).contains(&frames) && (1..=200).contains(&plan.len()));
+        let timed = self.device.features().contains(Features::TIMESTAMP_QUERY);
+        self.configure_draws(10000, 100);
+        self.trial(32, warmup, 32, true, false).await;
+        let mut trials = Vec::new();
+        for &[draws, interval] in plan {
+            assert!((1..=1000).contains(&draws) && matches!(interval, 2 | 32 | 128));
+            self.configure_draws(10000, draws);
+            trials.push(self.profile(frames, interval, timed).await);
+        }
+        json!({"warmup_ms":warmup,"trials":trials,"gpu":self.info})
+    }
+
+    async fn profile(&self, frames: u32, interval: u32, timed: bool) -> Value {
+        let mut run = self.trial(frames, 0, interval, true, false).await;
+        if timed {
+            // Keep query overhead out of throughput and CPU measurements.
+            let mut profile = self.trial(frames.min(256), 0, interval, true, true).await;
+            run["pass_ms"] = profile["gpu_ms"].take();
+        }
+        run
+    }
+
     pub async fn sweep(&mut self, frames: u32, warmup: u32, round: u32) -> Value {
         assert!((32..=2000).contains(&frames));
         let timed = self.device.features().contains(Features::TIMESTAMP_QUERY);
@@ -104,13 +141,7 @@ impl Scene {
         let mut trials = vec![];
         for (objects, draws) in cases {
             self.configure_draws(objects, draws);
-            let mut run = self.trial(frames, 0, 32, true, false).await;
-            if timed {
-                // Keep query overhead out of throughput and CPU measurements.
-                let mut profile = self.trial(frames.min(256), 0, 32, true, true).await;
-                run["pass_ms"] = profile["gpu_ms"].take();
-            }
-            trials.push(run);
+            trials.push(self.profile(frames, 32, timed).await);
         }
         json!({"round":round,"warmup_ms":warmup,"trials":trials,"gpu":self.info})
     }

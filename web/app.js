@@ -19,12 +19,29 @@ async function main() {
     preview.height = height;
     preview.ondblclick = () => preview.requestFullscreen();
   }
-  const viewer = await Viewer.open(preview, height, rounds > 0 || params.has("sweep"));
+  const viewer = await Viewer.open(preview, height, rounds > 0 || params.has("sweep") || params.has("batches"));
   if (token) {
     const adapter = await navigator.gpu.requestAdapter({powerPreference:"high-performance"});
     const {vendor, architecture, description, device, isFallbackAdapter} = adapter.info;
     if (isFallbackAdapter) throw Error("Software adapter");
     viewer.draw(0);
+    if (params.has("batches")) {
+      const plan = await (await fetch("/plan/" + token)).json();
+      const frames = Number(params.get("frames"));
+      let run = {};
+      if (!frames) {
+        const draws = Uint32Array.from(plan, entry => entry[0]);
+        for (const t of [0,600,1800]) {
+          await send(t+".bgra",await viewer.fixed_capture(draws,t));
+        }
+      } else {
+        run = JSON.parse(await viewer.batch_scan(frames,+params.get("warmup"), JSON.stringify(plan)));
+      }
+      run.browser = navigator.userAgent;
+      run.adapter_probe = {vendor, architecture, description, device, isFallbackAdapter};
+      await send("run.json",JSON.stringify(run));
+      return;
+    }
     if (params.has("sweep")) {
       const frames = Number(params.get("frames"));
       let run = {};

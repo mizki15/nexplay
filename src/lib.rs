@@ -275,6 +275,13 @@ mod web {
     pub struct Viewer(pub(crate) Scene, pub(crate) Surface<'static>);
     #[wasm_bindgen]
     impl Viewer {
+        pub async fn fixed_capture(&mut self, draws: Vec<u32>, tick: u32) -> Vec<u8> {
+            self.0.fixed_capture(&draws, tick).await
+        }
+        pub async fn batch_scan(&mut self, frames: u32, warmup: u32, plan: String) -> String {
+            let plan: Vec<[u32; 2]> = serde_json::from_str(&plan).unwrap();
+            self.0.batch_scan(frames, warmup, &plan).await.to_string()
+        }
         pub async fn sweep(&mut self, frames: u32, warmup: u32, round: u32) -> String {
             self.0.sweep(frames, warmup, round).await.to_string()
         }

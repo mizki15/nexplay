@@ -21,7 +21,11 @@ pub(crate) struct Workload {
 
 impl Workload {
     pub fn new(objects: u32, draws: u32) -> Self {
-        assert!(CASES.contains(&(objects, draws)) || (objects, draws) == (100, 100));
+        assert!(
+            CASES.contains(&(objects, draws))
+                || (objects, draws) == (100, 100)
+                || (objects == 10000 && (1..=1000).contains(&draws))
+        );
         // Adjacent integer boundaries preserve order and distribute the remainder.
         let batches = (0..draws)
             .map(|i| i * objects / draws..(i + 1) * objects / draws)
@@ -40,7 +44,7 @@ mod tests {
     use super::*;
     #[test]
     fn batches_cover_every_cube_once_in_order() {
-        for (n, d) in CASES {
+        for (n, d) in CASES.into_iter().chain((1..=1000).map(|d| (10000, d))) {
             let load = Workload::new(n, d);
             assert_eq!(load.batches.len(), d as usize);
             assert!(load.batches.iter().all(|r| !r.is_empty()));
