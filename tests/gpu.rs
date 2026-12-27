@@ -65,3 +65,52 @@ fn visibility_and_indirect_args() {
         }
     });
 }
+
+// Keep the viewpoint and water fixed, so only LOD can change the image.
+// A few depth ties can vary with atomic compaction order.
+#[test]
+#[ignore = "requires a DX12 adapter"]
+fn lod_transitions() {
+    pollster::block_on(async {
+        let mut scene = Scene::new(&instance(), None).await;
+        let changed = |a: &[u8], b: &[u8]| {
+            a.as_chunks::<4>()
+                .0
+                .iter()
+                .zip(b.as_chunks::<4>().0.iter())
+                .filter(|(x, y)| x.iter().zip(*y).any(|(s, t)| s.abs_diff(*t) > 8))
+                .count()
+        };
+        let mut endpoints: Vec<Vec<u8>> = Vec::new();
+        for mode in 2..=4 {
+            scene.alpine(mode);
+            scene.lod_probe(300, 1.);
+            let base = scene.capture(0).await;
+            let ids = scene.tree_ids().await;
+            scene.lod_probe(300, 1.02);
+            let small = scene.capture(1).await;
+            if mode >= 3 {
+                assert!(changed(&base, &small) < 12);
+            }
+            scene.lod_probe(300, 1.);
+            scene.capture(2).await;
+            scene.lod_probe(300, 1.12);
+            let start = scene.capture(3).await;
+            assert_eq!(ids, scene.tree_ids().await);
+            let repeat = scene.capture(3).await;
+            assert!(changed(&start, &repeat) < 12);
+            for t in 4..10 {
+                scene.capture(t).await;
+            }
+            let end = scene.capture(10).await;
+            if mode == 4 {
+                assert!(changed(&base, &start) > 0);
+                assert!(changed(&base, &start) < changed(&base, &end));
+                assert!(changed(&end, &endpoints[1]) < 12);
+                scene.lod_probe(300, 1.);
+                assert!(changed(&base, &scene.capture(0).await) < 12);
+            }
+            endpoints.push(end);
+        }
+    });
+}
