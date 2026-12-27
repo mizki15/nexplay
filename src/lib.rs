@@ -1,4 +1,7 @@
 mod bench;
+mod cull;
+use cull::Culling;
+pub use cull::Path;
 mod display;
 mod replay;
 mod timing;
@@ -31,6 +34,7 @@ const INDICES: [u16; 36] = [
 ];
 
 pub struct Scene {
+    culling: Option<Culling>,
     load: Workload,
     display: Option<display::Display>,
     device: Device,
@@ -102,33 +106,7 @@ impl Scene {
             s.configure(&device, &cfg);
         }
         let shader = device.create_shader_module(include_wgsl!("scene.wgsl"));
-        let pipeline = device.create_render_pipeline(&RenderPipelineDescriptor {
-            label: None,
-            layout: None,
-            vertex: VertexState {
-                module: &shader,
-                entry_point: Some("vs"),
-                buffers: &[],
-                compilation_options: Default::default(),
-            },
-            fragment: Some(FragmentState {
-                module: &shader,
-                entry_point: Some("fs"),
-                targets: &[Some(COLOR.into())],
-                compilation_options: Default::default(),
-            }),
-            depth_stencil: Some(DepthStencilState {
-                format: DEPTH,
-                depth_write_enabled: true,
-                depth_compare: CompareFunction::Less,
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            primitive: Default::default(),
-            multisample: Default::default(),
-            multiview: None,
-            cache: None,
-        });
+        let pipeline = render_pipeline(&device, &shader, "vs");
         let indices = device.create_buffer_init(&util::BufferInitDescriptor {
             label: None,
             contents: bytemuck::cast_slice(&INDICES),
@@ -151,6 +129,7 @@ impl Scene {
         let depth = texture(&device, size, DEPTH, TextureUsages::RENDER_ATTACHMENT)
             .create_view(&Default::default());
         Self {
+            culling: None,
             load: Workload::new(100, 100),
             display: surface.map(|_| display::Display::new(&device, size)),
             device,
@@ -166,16 +145,18 @@ impl Scene {
     }
 
     pub fn configure_draws(&mut self, objects: u32, draws: u32) {
+        self.culling = None;
         self.load = Workload::new(objects, draws);
     }
     fn encode(&self, tick: u32, view: &TextureView) -> CommandEncoder {
-        self.encode_timed(tick, view, None).0
+        self.encode_timed(tick, view, None, None).0
     }
     fn encode_timed(
         &self,
         tick: u32,
         view: &TextureView,
         query: Option<&QuerySet>,
+        compute_query: Option<&QuerySet>,
     ) -> (CommandEncoder, f64) {
         let angle = 0.62 + (tick % 3600) as f32 * std::f32::consts::TAU / 3600.;
         let eye = Vec3::new(14. * angle.sin(), 11., 14. * angle.cos());
@@ -188,6 +169,9 @@ impl Scene {
             .write_buffer(&self.camera, 0, bytemuck::bytes_of(&camera));
         let issue_ms;
         let mut encoder = self.device.create_command_encoder(&Default::default());
+        if let Some(c) = &self.culling {
+            c.dispatch(&mut encoder, compute_query);
+        }
         {
             let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
                 timestamp_writes: query.map(|query_set| RenderPassTimestampWrites {
@@ -218,12 +202,20 @@ impl Scene {
                 }),
                 ..Default::default()
             });
-            pass.set_pipeline(&self.pipeline);
-            pass.set_bind_group(0, &self.group, &[]);
+            let (pipeline, group) = self
+                .culling
+                .as_ref()
+                .map_or((&self.pipeline, &self.group), |c| (&c.pipeline, &c.group));
+            pass.set_pipeline(pipeline);
+            pass.set_bind_group(0, group, &[]);
             pass.set_index_buffer(self.indices.slice(..), IndexFormat::Uint16);
             let start = (self.load.objects > 100).then(web_time::Instant::now);
-            for range in &self.load.batches {
-                pass.draw_indexed(0..36, 0, range.clone());
+            if let Some(c) = &self.culling {
+                c.draw(&mut pass)
+            } else {
+                for range in &self.load.batches {
+                    pass.draw_indexed(0..36, 0, range.clone());
+                }
             }
             issue_ms = start.map_or(0., |t| t.elapsed().as_secs_f64() * 1000.);
         }
@@ -312,4 +304,34 @@ mod web {
             self.0.present(&self.1, tick);
         }
     }
+}
+
+fn render_pipeline(device: &Device, shader: &ShaderModule, entry: &str) -> RenderPipeline {
+    device.create_render_pipeline(&RenderPipelineDescriptor {
+        label: None,
+        layout: None,
+        vertex: VertexState {
+            module: shader,
+            entry_point: Some(entry),
+            buffers: &[],
+            compilation_options: Default::default(),
+        },
+        fragment: Some(FragmentState {
+            module: shader,
+            entry_point: Some("fs"),
+            targets: &[Some(COLOR.into())],
+            compilation_options: Default::default(),
+        }),
+        depth_stencil: Some(DepthStencilState {
+            format: DEPTH,
+            depth_write_enabled: true,
+            depth_compare: CompareFunction::Less,
+            stencil: Default::default(),
+            bias: Default::default(),
+        }),
+        primitive: Default::default(),
+        multisample: Default::default(),
+        multiview: None,
+        cache: None,
+    })
 }

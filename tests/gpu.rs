@@ -42,3 +42,26 @@ fn timestamp_readback_and_resolution() {
         assert_eq!(large.capture(600).await.len(), 3840 * 2160 * 4);
     });
 }
+
+#[test]
+#[ignore = "requires a DX12 adapter"]
+fn visibility_and_indirect_args() {
+    use nexplay::Path::*;
+    pollster::block_on(async {
+        let mut scene = Scene::new(&instance(), None).await;
+        for total in [10000, 100000] {
+            for ratio in [0, 1, 10, 25, 50, 75, 100] {
+                scene.visibility(total, ratio, Direct);
+                let reference = scene.capture(0).await;
+                for mode in [Indirect, Culled] {
+                    scene.visibility(total, ratio, mode);
+                    let pixels = scene.capture(0).await;
+                    scene.check_visible().await;
+                    assert!(pixels == reference, "{total}/{ratio}/{mode:?}");
+                    scene.capture(1234).await;
+                    scene.check_visible().await;
+                }
+            }
+        }
+    });
+}

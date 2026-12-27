@@ -127,6 +127,7 @@ impl Scene {
             // Keep query overhead out of throughput and CPU measurements.
             let mut profile = self.trial(frames.min(256), 0, interval, true, true).await;
             run["pass_ms"] = profile["gpu_ms"].take();
+            run["compute_ms"] = profile["compute_ms"].take();
         }
         run
     }
@@ -164,6 +165,12 @@ impl Scene {
         }
         let mut rows = Vec::with_capacity(frames as usize);
         let timer = timing.then(|| timing::Timings::new(self, frames.max(batch)));
+        let compute_timer = (timing
+            && self
+                .culling
+                .as_ref()
+                .is_some_and(|c| c.mode == Path::Culled))
+        .then(|| timing::Timings::new(self, frames.max(batch)));
         let warm = Instant::now();
         let mut warm_frames = 0;
         let elapsed = loop {
@@ -174,10 +181,18 @@ impl Scene {
                 let end_pair = tick % 2 == 1 || tick + 1 == count;
                 let t = Instant::now();
                 let (mut enc, issue) = if draw {
-                    self.encode_timed(tick, &view, timer.as_ref().map(|q| &q.queries))
+                    self.encode_timed(
+                        tick,
+                        &view,
+                        timer.as_ref().map(|q| &q.queries),
+                        compute_timer.as_ref().map(|q| &q.queries),
+                    )
                 } else {
                     (self.device.create_command_encoder(&Default::default()), 0.)
                 };
+                if let Some(q) = &compute_timer {
+                    q.resolve(&mut enc, tick);
+                }
                 if let Some(q) = &timer {
                     q.resolve(&mut enc, tick);
                 }
@@ -226,9 +241,26 @@ impl Scene {
         } else {
             None
         };
-        let objects = if draw { self.load.objects } else { 0 };
-        let draws = if draw { self.load.batches.len() } else { 0 };
-        json!({"objects":objects,"issue_ms":issue_ms,"gpu_ms":gpu_ms,"gpu":self.info,"frames":frames,"elapsed_ms":elapsed,"fps":1000.*frames as f64/elapsed,
+        let compute_ms = if let Some(q) = compute_timer {
+            Some(q.read(self).await)
+        } else {
+            None
+        };
+        let (objects, draws) = if !draw {
+            (0, 0)
+        } else if let Some(c) = &self.culling {
+            (
+                if c.mode == Path::Culled {
+                    c.total * c.percent / 100
+                } else {
+                    c.total
+                },
+                1,
+            )
+        } else {
+            (self.load.objects, self.load.batches.len())
+        };
+        json!({"compute_ms":compute_ms,"objects":objects,"issue_ms":issue_ms,"gpu_ms":gpu_ms,"gpu":self.info,"frames":frames,"elapsed_ms":elapsed,"fps":1000.*frames as f64/elapsed,
  "warmup_ms":warmup_ms,"warmup_frames":warm_frames,"frames_per_batch":batch,"submits":frames,
  "timestamp_enabled":timing,"width":self.size.width,"height":self.size.height,"draws":draws,"triangles":objects*12,"rows":rows})
     }
