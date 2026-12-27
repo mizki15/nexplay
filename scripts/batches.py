@@ -1,12 +1,10 @@
 """Explore fixed-geometry partitions, then confirm candidates in fresh paired runs."""
 import argparse
-import csv
 from datetime import datetime
 import hashlib
 import json
 import math
 import os
-from pathlib import Path
 import random
 from statistics import mean, median
 import subprocess
@@ -15,6 +13,7 @@ from browser import ROOT, run_browser
 from compare import output, save
 from draws import EXE
 from quality import check
+from batch_report import render
 
 GRID = [*range(1,13),16,20,24,28,32,36,40,45,50,55,60,64,70,75,80,85,90,95,
         100,105,110,115,120,125,128,140,150,160,180,200,225,250,300,350,400,
@@ -31,7 +30,7 @@ def explore(index):
 def confirm(index, candidates):
     # Reverse each neighbouring pair to balance which condition runs first.
     pair = [1,100] if index%2 == 0 else [100,1]
-    groups = [[ [d,s] for d in pair] for s in (2,32,128)]
+    groups = [[[d,s] for d in pair] for s in (2,32,128)]
     groups.extend([[[d,32]] for d in candidates if d not in pair])
     random.Random(SEED+100+index).shuffle(groups)
     return [point for group in groups for point in group]
@@ -143,7 +142,8 @@ def main():
     for mode in "AC":
         follow[mode]=aggregate(block(base,"confirm",mode,args.chrome,schedules,frames,warm))
     save(base/"confirm.json",follow)
-    print(base/"confirm.json")
+    render(base)
+    print(base/"report.html")
 
 
 if __name__=="__main__":
