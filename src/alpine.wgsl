@@ -38,9 +38,13 @@ struct Out {
 }
 
 fn hash(p:vec2f)->f32 {
-    var v=fract(vec3f(p.xyx)*vec3f(0.1031,0.1030,0.0973));
-    v+=dot(v,v.yzx+33.33);
-    return fract((v.x+v.y)*v.z);
+    // Use integer lattice coordinates: float products lost repeatability
+    // across GPU backends as the river moved farther from the origin.
+    let cell=bitcast<vec2u>(vec2i(p));
+    var x=cell.x*1597334677u+cell.y*3812015801u;
+    x=(x^(x>>16u))*2246822519u;
+    x=(x^(x>>13u))*3266489917u;
+    return f32((x^(x>>16u))>>8u)/16777216.;
 }
 fn noise(p:vec2f)->f32{
     let i=floor(p);
