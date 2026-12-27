@@ -14,6 +14,7 @@ from browser import ROOT, run_browser
 from compare import output, save
 from draws import EXE
 from quality import check
+from cull_report import render
 
 RATIOS = [1,10,25,50,75,100]
 TOTALS = [10000,100000]
@@ -135,6 +136,8 @@ def main():
             result[n][mode]=extract(dest,frames,rounds)
             print({p:round(v["vs_Direct"]["speedup"],3) for p,v in result[n][mode].items()},flush=True)
             save(base/"summary.json",result)
+    render(base)
+    print(base/"report.html")
 
 
 if __name__=="__main__":
