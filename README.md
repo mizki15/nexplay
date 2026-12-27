@@ -2,6 +2,20 @@
 
 WindowsのネイティブアプリとChromeのWebGPUで、同じ3Dシーンを描画して比較する実験環境です。計画書のA（Rust + wgpu / DX12）とC（RustをWasmにコンパイル + WebGPU）を実装しています。B（Wasmtimeでゲームロジックを実行する版）は今後の対象です。
 
+## 自由探索を始める
+
+ビルド後に `.\target\release\nexplay.exe --explore` で起動します。ブラウザでは `python -m http.server 8000 --bind 127.0.0.1 --directory web` を起動して [自由探索](http://127.0.0.1:8000/?height=1080&alpine=4&explore=1) または [探索 Worker](http://127.0.0.1:8000/?height=1080&alpine=4&explore=1&pacing=worker) を開きます。通常版の自動カメラやベンチマークは影響を受けません。
+
+| キー | 操作 |
+|---|---|
+| W / A / S / D | 水平移動 |
+| 矢印 | 視点を上下左右に回転 |
+| E / Q | 上昇 / 下降 |
+| Shift | 移動速度を毎秒6から20に変更 |
+| 1 / 2 / 3 | 川の入口 / 森の上空 / 下流へ移動 |
+
+飛行範囲と高さを制限し、地形と水面から約1.8以上の高さを保ちます。木と岩は通り抜けられます。フォーカスを失うと移動入力を解除します。`python scripts/flight_check.py` は各地点で30ステップ分の操作を再現し、ネイティブとChromeの描画結果を比較します。
+
 ## このPCで試す
 
 PowerShellでプロジェクトのルートに移動します。ビルド済みなら、次のコマンドで短い動作確認ができます。
