@@ -5,6 +5,7 @@ pub const COUNT: u32 = 1024;
 pub struct Mesh {
     pub vertices: Vec<[f32; 8]>,
     pub indices: Vec<u32>,
+    pub rocks: Vec<[f32; 4]>,
     pub trees: Vec<[f32; 4]>,
     pub ranges: [std::ops::Range<u32>; 4],
 }
@@ -100,6 +101,7 @@ impl Mesh {
             let x = river(z) + (if i % 2 == 0 { 1. } else { -1. }) * (3. + rng.next() * 6.);
             let r = 0.15 + 1.05 * rng.next().powi(3);
             let center = Vec3::new(x, ground(x, z), z);
+            self.rocks.push([x, center.y, z, r]);
             let start = self.vertices.len() as u32;
             for j in 0..=5 {
                 let (sn, cs) = (TAU * j as f32 / 10.).sin_cos();
@@ -165,6 +167,7 @@ impl Mesh {
             vertices: vec![],
             indices: vec![],
             trees: vec![],
+            rocks: vec![],
             ranges: std::array::from_fn(|_| 0..0),
         };
         m.terrain();

@@ -6,6 +6,7 @@ use cull::Culling;
 pub use cull::Path;
 mod display;
 mod explore;
+mod player;
 mod replay;
 mod timing;
 mod workload;
