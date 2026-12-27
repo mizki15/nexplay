@@ -7,6 +7,17 @@ pub enum Path {
     Culled,
 }
 
+impl Path {
+    pub fn variant(id: u32) -> Self {
+        match id {
+            0 => Self::Direct,
+            1 => Self::Indirect,
+            2 => Self::Culled,
+            _ => panic!("expected draw mode 0, 1 or 2"),
+        }
+    }
+}
+
 pub(super) struct Culling {
     pub mode: Path,
     pub total: u32,
@@ -178,5 +189,57 @@ impl Scene {
         assert!(ids == expected, "incorrect visible set");
         drop(bytes);
         read.unmap();
+    }
+}
+
+#[cfg(all(test, target_os = "windows"))]
+mod tests {
+    use super::*;
+
+    #[test]
+    #[ignore = "requires a DX12 adapter"]
+    fn changing_frustum_keeps_intersecting_boxes() {
+        pollster::block_on(async {
+            let mut scene = Scene::new(&instance(), None).await;
+            scene.visibility(10000, 100, Path::Culled);
+            let c = scene.culling.as_ref().unwrap();
+            let boxes = objects(10000, 100);
+            // Controlled clip coordinates: x,y in [-1,1], z in [0,1].
+            // Exercise partial overlap, zero survivors and reusing the same counter.
+            for off in [
+                Vec3::ZERO,
+                Vec3::new(0.13, 0.95, -0.43),
+                Vec3::splat(50.),
+                Vec3::new(-0.3, -1.1, 0.1),
+            ] {
+                let vp = Mat4::from_translation(off);
+                scene
+                    .queue
+                    .write_buffer(&scene.camera, 0, bytemuck::bytes_of(&vp));
+                let read = scene.staging(40020);
+                let mut enc = scene.device.create_command_encoder(&Default::default());
+                c.dispatch(&mut enc, None);
+                enc.copy_buffer_to_buffer(&c.args, 0, &read, 0, 20);
+                enc.copy_buffer_to_buffer(&c.ids, 0, &read, 20, 40000);
+                scene.queue.submit([enc.finish()]);
+                scene.mapped(&read).await;
+                let bytes = read.slice(..).get_mapped_range();
+                let words = bytemuck::cast_slice::<u8, u32>(&bytes);
+                let mut actual = words[5..5 + words[1] as usize].to_vec();
+                actual.sort_unstable();
+                let expected: Vec<_> = boxes
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, &[x, y, z, w])| {
+                        let center = Vec3::new(x, y, z) + off;
+                        let extent = Vec3::new(w, y, w) + Vec3::splat(0.0001);
+                        ((center - extent).cmple(Vec3::ONE).all()
+                            && (center + extent).cmpge(Vec3::new(-1., -1., 0.)).all())
+                        .then_some(i as u32)
+                    })
+                    .collect();
+                assert_eq!(actual, expected);
+            }
+        });
     }
 }

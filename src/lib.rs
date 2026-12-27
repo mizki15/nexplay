@@ -280,8 +280,8 @@ mod web {
                 .await
                 .to_string()
         }
-        pub fn visibility(&mut self, n: u32, p: u32) {
-            self.0.visibility(n, p, Path::Culled)
+        pub fn visibility(&mut self, n: u32, p: u32, mode: u32) {
+            self.0.visibility(n, p, Path::variant(mode))
         }
         pub async fn fixed_capture(&mut self, draws: Vec<u32>, tick: u32) -> Vec<u8> {
             self.0.fixed_capture(&draws, tick).await

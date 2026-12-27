@@ -118,11 +118,29 @@ async function main() {
   }
   status.textContent = "ダブルクリックで全画面表示　 /　 Escで解除";
   document.querySelector("output").textContent = (height*16/9) + " × " + height + " / 100 draws";
+  const form = document.querySelector("form");
+  const settings = {objects: "10000", visible: "50", mode: "2"};
+  for (const name of Object.keys(settings)) {
+    const field = form.elements.namedItem(name);
+    field.value = params.get(name) ?? settings[name];
+    if (!field.value) throw Error("未対応の表示条件です");
+    settings[name] = field.value;
+  }
+  const resolution = document.createElement("input");
+  resolution.type = "hidden";
+  resolution.name = "height";
+  resolution.value = height;
+  form.appendChild(resolution);
+  form.hidden = false;
   if (params.has("visible")) {
-    const p=Number(params.get("visible"));
-    if (!Number.isInteger(p)||p<0||p>100) throw Error("visible は0〜100の整数です");
-    viewer.visibility(10000,p);
-    document.querySelector("output").textContent=height+"p / GPU culling / "+p+"%";
+    viewer.visibility(+settings.objects, +settings.visible, +settings.mode);
+    document.querySelector("header span").textContent = "WEBGPU　 /　 CULL";
+    document.querySelector("output").textContent = height+"p / "+settings.objects+" objects / "+settings.visible+"%";
+    for (const link of document.querySelectorAll("nav a")) {
+      const url = new URL(link.href);
+      for (const [name,value] of Object.entries(settings)) url.searchParams.set(name,value);
+      link.href = url.href;
+    }
   }
   let running = true, tick = 0;
   function animate() {

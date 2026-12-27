@@ -129,7 +129,7 @@ impl Scene {
         self.trial(32, warm, 32, true, false).await;
         let mut trials = Vec::new();
         for &[n, p, variant] in plan {
-            let mode = [Path::Direct, Path::Indirect, Path::Culled][variant as usize];
+            let mode = Path::variant(variant);
             self.visibility(n, p, mode);
             let mut trial = self.profile(frames, 32, timed).await;
             self.check_visible().await;

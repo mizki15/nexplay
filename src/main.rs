@@ -43,8 +43,14 @@ impl ApplicationHandler for App {
             false,
             out.height,
         ));
-        if let Ok(p) = std::env::var("NEXPLAY_VISIBLE") {
-            scene.visibility(10000, p.parse().unwrap(), Path::Culled);
+        if self.replay.is_none() {
+            if let Ok(p) = std::env::var("NEXPLAY_VISIBLE") {
+                let n = std::env::var("NEXPLAY_OBJECTS").map_or(10000, |v| v.parse().unwrap());
+                let path = std::env::var("NEXPLAY_DRAW_MODE").map_or(2, |v| v.parse().unwrap());
+                let mode = Path::variant(path);
+                scene.visibility(n, p.parse().unwrap(), mode);
+                window.set_title(&format!("NEXPLAY / {mode:?} / {n} cubes / {p}%"));
+            }
         }
         println!("{}", scene.info());
         window.focus_window();
