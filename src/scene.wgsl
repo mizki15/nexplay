@@ -1,4 +1,4 @@
-struct Camera { vp: mat4x4f }
+struct Camera { vp: mat4x4f, grid: vec4f }
 @group(0) @binding(0) var<uniform> camera: Camera;
 
 struct Vertex {
@@ -10,11 +10,13 @@ struct Vertex {
 
 @vertex fn vs(@builtin(vertex_index) i: u32, @builtin(instance_index) id: u32) -> Vertex {
     let p = vec3f(f32(i & 1u), f32((i >> 1u) & 1u), f32(i >> 2u));
-    let cell = vec2f(f32(id % 10u), f32(id / 10u)) - 4.5;
+    let side = u32(camera.grid.x);
+    let scale = 10.0 / camera.grid.x;
+    let cell = (vec2f(f32(id % side), f32(id / side)) - (camera.grid.x - 1.0) * 0.5) * scale;
     let h = 0.32 + f32((id * 37u + id * id * 7u + 20261227u) % 17u) * 0.105
         + 2.4 * exp(-dot(cell,cell) * 0.14);
-    let xy = cell + (p.xz - 0.5) * 0.89;
-    let world = vec3f(xy.x, p.y * h, xy.y);
+    let xy = cell + (p.xz - 0.5) * 0.89 * scale;
+    let world = vec3f(xy.x, p.y * h * sqrt(scale), xy.y);
     let color = mix(vec3f(0.11,0.32,0.62), vec3f(0.21,0.98,0.89), h * 0.27);
     let tint = select(color, vec3f(1.0,0.55,0.19), id % 13u == 3u);
     return Vertex(camera.vp * vec4f(world,1.0), world, tint, p);

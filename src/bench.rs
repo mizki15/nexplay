@@ -90,6 +90,10 @@ impl Scene {
         let target = self.target();
         let view = target.create_view(&Default::default());
         let fence = self.staging(4);
+        let mut issue_ms = Vec::new();
+        if self.load.objects > 100 {
+            issue_ms.reserve(frames as usize);
+        }
         let mut rows = Vec::with_capacity(frames as usize);
         let timer = timing.then(|| timing::Timings::new(self, frames.max(batch)));
         let warm = Instant::now();
@@ -101,10 +105,10 @@ impl Scene {
             for tick in 0..count {
                 let end_pair = tick % 2 == 1 || tick + 1 == count;
                 let t = Instant::now();
-                let mut enc = if draw {
+                let (mut enc, issue) = if draw {
                     self.encode_timed(tick, &view, timer.as_ref().map(|q| &q.queries))
                 } else {
-                    self.device.create_command_encoder(&Default::default())
+                    (self.device.create_command_encoder(&Default::default()), 0.)
                 };
                 if let Some(q) = &timer {
                     q.resolve(&mut enc, tick);
@@ -138,6 +142,9 @@ impl Scene {
                     0.
                 };
                 if measuring {
+                    if self.load.objects > 100 {
+                        issue_ms.push(issue);
+                    }
                     rows.push([encode, submit, wait]);
                 }
             }
@@ -151,9 +158,11 @@ impl Scene {
         } else {
             None
         };
-        json!({"gpu_ms":gpu_ms,"gpu":self.info,"frames":frames,"elapsed_ms":elapsed,"fps":1000.*frames as f64/elapsed,
+        let objects = if draw { self.load.objects } else { 0 };
+        let draws = if draw { self.load.batches.len() } else { 0 };
+        json!({"objects":objects,"issue_ms":issue_ms,"gpu_ms":gpu_ms,"gpu":self.info,"frames":frames,"elapsed_ms":elapsed,"fps":1000.*frames as f64/elapsed,
  "warmup_ms":warmup_ms,"warmup_frames":warm_frames,"frames_per_batch":batch,"submits":frames,
- "timestamp_enabled":timing,"width":self.size.width,"height":self.size.height,"draws":if draw{100}else{0},"triangles":if draw{1200}else{0},"rows":rows})
+ "timestamp_enabled":timing,"width":self.size.width,"height":self.size.height,"draws":draws,"triangles":objects*12,"rows":rows})
     }
 }
 

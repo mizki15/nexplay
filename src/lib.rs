@@ -2,10 +2,13 @@ mod bench;
 mod display;
 mod replay;
 mod timing;
+mod workload;
 pub use bench::TICKS;
 use glam::{Mat4, Vec3};
 pub use replay::Replay;
 use wgpu::{util::DeviceExt, *};
+use workload::Workload;
+pub use workload::CASES;
 
 pub const W: u32 = 1280;
 pub const H: u32 = 720;
@@ -28,6 +31,7 @@ const INDICES: [u16; 36] = [
 ];
 
 pub struct Scene {
+    load: Workload,
     display: Option<display::Display>,
     device: Device,
     queue: Queue,
@@ -132,7 +136,7 @@ impl Scene {
         });
         let camera = device.create_buffer(&BufferDescriptor {
             label: None,
-            size: 64,
+            size: 80,
             usage: BufferUsages::UNIFORM | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -147,6 +151,7 @@ impl Scene {
         let depth = texture(&device, size, DEPTH, TextureUsages::RENDER_ATTACHMENT)
             .create_view(&Default::default());
         Self {
+            load: Workload::new(100, 100),
             display: surface.map(|_| display::Display::new(&device, size)),
             device,
             queue,
@@ -160,21 +165,28 @@ impl Scene {
         }
     }
 
+    pub fn configure_draws(&mut self, objects: u32, draws: u32) {
+        self.load = Workload::new(objects, draws);
+    }
     fn encode(&self, tick: u32, view: &TextureView) -> CommandEncoder {
-        self.encode_timed(tick, view, None)
+        self.encode_timed(tick, view, None).0
     }
     fn encode_timed(
         &self,
         tick: u32,
         view: &TextureView,
         query: Option<&QuerySet>,
-    ) -> CommandEncoder {
+    ) -> (CommandEncoder, f64) {
         let angle = 0.62 + (tick % 3600) as f32 * std::f32::consts::TAU / 3600.;
         let eye = Vec3::new(14. * angle.sin(), 11., 14. * angle.cos());
         let vp = Mat4::perspective_rh(45f32.to_radians(), W as f32 / H as f32, 0.1, 60.)
             * Mat4::look_at_rh(eye, Vec3::Y, Vec3::Y);
+        let mut camera = [0f32; 20];
+        camera[..16].copy_from_slice(&vp.to_cols_array());
+        camera[16] = self.load.side as f32;
         self.queue
-            .write_buffer(&self.camera, 0, bytemuck::bytes_of(&vp));
+            .write_buffer(&self.camera, 0, bytemuck::bytes_of(&camera));
+        let issue_ms;
         let mut encoder = self.device.create_command_encoder(&Default::default());
         {
             let mut pass = encoder.begin_render_pass(&RenderPassDescriptor {
@@ -209,11 +221,13 @@ impl Scene {
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &self.group, &[]);
             pass.set_index_buffer(self.indices.slice(..), IndexFormat::Uint16);
-            for i in 0..100 {
-                pass.draw_indexed(0..36, 0, i..i + 1);
+            let start = (self.load.objects > 100).then(web_time::Instant::now);
+            for range in &self.load.batches {
+                pass.draw_indexed(0..36, 0, range.clone());
             }
+            issue_ms = start.map_or(0., |t| t.elapsed().as_secs_f64() * 1000.);
         }
-        encoder
+        (encoder, issue_ms)
     }
 
     pub fn present(&self, s: &Surface<'_>, tick: u32) -> bool {
