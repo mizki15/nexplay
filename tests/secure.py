@@ -112,6 +112,86 @@ class SecureTest(unittest.TestCase):
         self.check()
         self.assertEqual(self.requests[4:], ["/manifest.json", "/manifest.sig"])
 
+    @unittest.skipUnless(os.name == "nt", "Windows token and Job Object")
+    def test_worker_isolation(self):
+        import ctypes as c
+        from ctypes import wintypes as w
+        kernel = c.WinDLL("kernel32", use_last_error=True)
+        advapi = c.WinDLL("advapi32", use_last_error=True)
+        kernel.OpenProcess.restype = w.HANDLE
+        for kill_worker in [True, False]:
+            with subprocess.Popen([EXE, "run", *self.online, "--ticks", "1000000"],
+                                  env=dict(os.environ, NEXPLAY_CACHE=str(self.work / "cache")),
+                                  cwd=self.work, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                  text=True) as host:
+                try:
+                    self.assertIn("manifest_sha256=", host.stdout.readline())
+                    line = host.stdout.readline()
+                    self.assertTrue(line.startswith("worker_pid="), line)
+                    pid = int(line.split("=")[1])
+                    self.assertNotEqual(pid, host.pid)
+                    handle = w.HANDLE(kernel.OpenProcess(0x101001, False, pid))
+                    self.assertTrue(handle)
+                    self.addCleanup(kernel.CloseHandle, handle)
+                    token = w.HANDLE()
+                    self.assertTrue(advapi.OpenProcessToken(handle, 8, c.byref(token)))
+                    self.addCleanup(kernel.CloseHandle, token)
+                    label = c.create_string_buffer(256)
+                    length = w.DWORD()
+                    self.assertTrue(advapi.GetTokenInformation(token, 25, label, 256, c.byref(length)))
+                    sid = c.c_void_p.from_buffer(label).value
+                    # S-1-16-4096 is Low Mandatory Level.
+                    self.assertEqual(c.string_at(sid, 12), bytes.fromhex("010100000000001000100000"))
+                    if kill_worker:
+                        self.assertTrue(kernel.TerminateProcess(handle, 3))
+                        out, err = host.communicate(timeout=6)
+                        self.assertEqual(host.returncode, 2, err)
+                        self.assertIn("worker stopped", err)
+                        self.assertNotIn("output_sha256=", out)
+                    else:
+                        host.kill()
+                        host.wait(timeout=6)
+                    self.assertEqual(kernel.WaitForSingleObject(handle, 5000), 0)
+                finally:
+                    if host.poll() is None:
+                        host.kill()
+
+    def test_signed_runaway(self):
+        # Fully valid ABI and bounded memory. Only tick fails to return.
+        wasm = bytes.fromhex(
+            "0061736d01000000 0110036000017f60027f7f017f60017f017f"
+            "030706000100000002 050401010101 074c07"
+            "066d656d6f72790200 0b6162695f76657273696f6e0000 04696e69740001"
+            "09696e7075745f7074720002 0a6f75747075745f7074720003"
+            "0a6f75747075745f6c656e0004 047469636b0005"
+            "0a2306 040041010b 040041000b 040041000b 040041200b 040041080b"
+            "080003400c000b000b"
+        )
+        (self.dist / "game.wasm").write_bytes(wasm)
+        meta = json.loads(self.manifest.read_bytes())
+        meta["files"][0].update(size_bytes=len(wasm), sha256=sha256(wasm).hexdigest())
+        self.manifest.write_text(json.dumps(meta))
+        self.sign()
+        self.check(error="fuel")
+
+    def test_signed_invalid_guests(self):
+        # Each malformed fixture has its own valid signature and declared digest.
+        header = b"\0asm\x01\0\0\0"
+        for payload, reason in [
+            (b"\x08\x01\0", "start section forbidden"),
+            (b"\x05\x03\x01\0\x01", "bounded wasm32"),
+            (b"\x02\x07\x01\x01a\x01b\0\0", "imports forbidden"),
+            (b"\x05\x05\x01\x01\x01\x81\x08", "bounded wasm32"),
+        ]:
+            with self.subTest(reason=reason):
+                wasm = header + payload
+                (self.dist / "game.wasm").write_bytes(wasm)
+                meta = json.loads(self.manifest.read_bytes())
+                meta["files"][0].update(size_bytes=len(wasm), sha256=sha256(wasm).hexdigest())
+                self.manifest.write_text(json.dumps(meta))
+                self.sign()
+                self.check(error=reason)
+
     def test_wasm_integrity(self):
         file = self.dist / "game.wasm"
         file.write_bytes(b"!" + file.read_bytes()[1:])
