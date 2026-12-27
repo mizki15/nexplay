@@ -108,20 +108,29 @@ def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic
         cmd = [chrome, "--enable-gpu", "--no-first-run",
                "--no-default-browser-check", f"--user-data-dir={ROOT / '.tools/chrome-test'}", url]
         if lod is not None:
-            cmd[-2:] = [f"--user-data-dir={ROOT / '.tools/lod-display'}","--enable-logging=stderr",
+            edge=Path(chrome).name.lower()=="msedge.exe"
+            profile=ROOT/".tools"/("edge-display" if edge else "lod-display")
+            cmd[-2:] = [f"--user-data-dir={profile}","--enable-logging=stderr",
                         "--start-fullscreen",url]
         elif duration:
             cmd[-1:] = ["--start-maximized", "--app=" + url]
         else:
             cmd.insert(1,"--headless=new")
+        if lod is not None and edge:
+            cmd[1:1]=["--disable-first-run-ui","--edge-skip-compat-layer-relaunch","--disable-background-mode"]
         if trace:
+            categories="blink.user_timing" if pacing=="schedule" else "devtools.timeline,blink.user_timing,v8,toplevel"
             seconds=(warmup+duration)//1000+5
-            cmd[1:1]=["--trace-startup=devtools.timeline,blink.user_timing,v8,toplevel",
+            cmd[1:1]=[f"--trace-startup={categories}",
                       "--trace-startup-format=json",f"--trace-startup-duration={seconds}",
                       f"--trace-startup-file={dest.resolve() / 'trace.json'}"]
         with (dest / "chrome.log").open("wb") as log:
             proc = subprocess.Popen(cmd, stderr=log)
             try:
+                if pacing=="schedule":
+                    from thread_samples import sample
+                    sampler=threading.Thread(target=sample,args=(proc.pid,done,dest),daemon=True)
+                    sampler.start()
                 if pacing:
                     activate(proc.pid)
                 for _ in range((duration+warmup)//1000+25 if pacing else 180):
@@ -144,6 +153,9 @@ def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic
                 if (dest / "error.txt").exists():
                     raise RuntimeError((dest / "error.txt").read_text(encoding="utf8"))
             finally:
+                done.set()
+                if pacing=="schedule":
+                    sampler.join(timeout=2)
                 if proc.poll() is None:
                     proc.terminate()
                 proc.wait(timeout=10)

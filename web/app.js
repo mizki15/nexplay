@@ -164,10 +164,18 @@ async function main() {
         viewer.alpine(Number(params.get("lodDisplay")));
         status.hidden=true;
       }
+      const tracking=params.get("pacing")==="schedule";
+      let previous=0;
+      if(tracking) performance.mark("nex-clock");
       scheduleControl();
       const result = await new Promise((resolve,reject) => {
         function frame(time) {
           try {
+            if(tracking){
+              const now=performance.now();
+              if(previous && now-previous>50) performance.mark("nex-gap-"+(now-previous).toFixed(2));
+              previous=now;
+            }
             probe?.begin(time);
             const active = !document.hidden && document.hasFocus();
             const report = replay.step(viewer,active);
@@ -178,6 +186,7 @@ async function main() {
         }
         requestAnimationFrame(frame);
       });
+      if(tracking) performance.mark("nex-finish");
       result.browser = navigator.userAgent;
       result.adapter_probe = {vendor, architecture, description, device, isFallbackAdapter};
       result.controlMs=controlMs;
