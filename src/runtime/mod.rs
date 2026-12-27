@@ -55,8 +55,8 @@ pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
             probe::check()?;
             return Ok(None);
         }
-        ["pack", src, "--out", out] => {
-            package::pack(Path::new(src), Path::new(out))?;
+        ["pack", src, "--out", out] | ["pack", src, "--out", out, "--chunks"] => {
+            package::pack(Path::new(src), Path::new(out), args.len() == 5)?;
             return Ok(None);
         }
         ["validate", path] => {

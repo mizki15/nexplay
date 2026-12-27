@@ -5,6 +5,7 @@ use sha2::{Digest, Sha256};
 use std::{fs, io::Read, path::Path};
 
 pub const MANIFEST: usize = 256 * 1024;
+pub const CHUNK: usize = 256 * 1024;
 const ASSETS: [(&str, &str, usize); 2] = [
     ("game.wasm", "wasm", 16 << 20),
     ("scene.json", "scene", 256 << 10),
@@ -31,6 +32,8 @@ struct Asset {
     size_bytes: usize,
     sha256: String,
     startup: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    chunks: Vec<String>,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -74,7 +77,7 @@ fn version() -> Version {
 }
 pub fn load(
     manifest: &[u8],
-    mut fetch: impl FnMut(&str, usize, &str) -> Result<Vec<u8>>,
+    mut fetch: impl FnMut(&str, usize, &str, &[String]) -> Result<Vec<u8>>,
 ) -> Result<Package> {
     ensure!(manifest.len() <= MANIFEST, "manifest too large");
     let m: Manifest = serde_json::from_slice(manifest).context("manifest.json")?;
@@ -121,7 +124,17 @@ pub fn load(
                 && valid_hash(&a.sha256),
             "invalid metadata for {path}"
         );
-        *slot = fetch(path, a.size_bytes, &a.sha256)?;
+        ensure!(
+            a.chunks.is_empty()
+                || (a.chunks.len() == a.size_bytes.div_ceil(CHUNK)
+                    && a.chunks.iter().all(|s| valid_hash(s))),
+            "invalid chunk index"
+        );
+        *slot = fetch(path, a.size_bytes, &a.sha256, &a.chunks)?;
+        ensure!(
+            a.chunks.is_empty() || slot.chunks(CHUNK).map(digest).eq(a.chunks.iter().cloned()),
+            "chunk index mismatch"
+        );
         ensure!(
             slot.len() == a.size_bytes && digest(slot) == a.sha256,
             "size or SHA-256 mismatch for {path}"
@@ -153,11 +166,11 @@ pub fn valid_hash(s: &str) -> bool {
 }
 pub fn local(path: &Path) -> Result<Package> {
     let raw = read(path, MANIFEST)?;
-    let p = load(&raw, |name, n, _| read(&path.with_file_name(name), n))?;
+    let p = load(&raw, |name, n, _, _| read(&path.with_file_name(name), n))?;
     println!("manifest_sha256={}", digest(&raw));
     Ok(p)
 }
-pub fn pack(src: &Path, out: &Path) -> Result<()> {
+pub fn pack(src: &Path, out: &Path, chunked: bool) -> Result<()> {
     let project: Project = serde_json::from_slice(&read(&src.join("project.json"), MANIFEST)?)?;
     let mut data = [vec![], vec![]];
     for (slot, (path, _, max)) in data.iter_mut().zip(ASSETS) {
@@ -169,6 +182,11 @@ pub fn pack(src: &Path, out: &Path) -> Result<()> {
         size_bytes: data[i].len(),
         sha256: digest(&data[i]),
         startup: true,
+        chunks: if chunked && data[i].len() > CHUNK {
+            data[i].chunks(CHUNK).map(digest).collect()
+        } else {
+            vec![]
+        },
     });
     let raw = serde_json::to_vec_pretty(&Manifest {
         schema_version: 1,
@@ -186,11 +204,18 @@ pub fn pack(src: &Path, out: &Path) -> Result<()> {
         permissions: vec![],
         files,
     })?;
-    load(&raw, |name, _, _| {
+    load(&raw, |name, _, _, _| {
         Ok(data[usize::from(name == ASSETS[1].0)].clone())
     })?;
     fs::create_dir(out).context("choose a new output directory under an existing parent")?;
     for ((path, _, _), bytes) in ASSETS.into_iter().zip(data) {
+        if chunked && bytes.len() > CHUNK {
+            let dir = out.join("chunks");
+            fs::create_dir_all(&dir)?;
+            for chunk in bytes.chunks(CHUNK) {
+                fs::write(dir.join(digest(chunk)), chunk)?;
+            }
+        }
         fs::write(out.join(path), bytes)?;
     }
     fs::write(out.join("manifest.json"), &raw)?;

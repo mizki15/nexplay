@@ -106,7 +106,7 @@ fn root() -> Result<PathBuf> {
             .join("NEXPLAY/cache-v1"),
     )
 }
-fn put(path: &Path, bytes: &[u8]) -> Result<()> {
+pub(super) fn put(path: &Path, bytes: &[u8]) -> Result<()> {
     fs::create_dir_all(path.parent().unwrap())?;
     let tmp = path.with_extension(format!("{}.part", std::process::id()));
     let mut f = fs::File::create_new(&tmp)?;
@@ -135,7 +135,8 @@ pub(super) fn cache(
     let hash = digest(raw);
     let mut hits = 0;
     let mut pending = vec![];
-    let p = package::load(raw, |name, size, key| {
+    let mut downloaded = 0;
+    let p = package::load(raw, |name, size, key, chunks| {
         let path = root.join("objects").join(key);
         if let Ok(data) = read(&path, size) {
             if data.len() == size && digest(&data) == key {
@@ -143,7 +144,33 @@ pub(super) fn cache(
                 return Ok(data);
             }
         }
-        let data = get(name, size)?;
+        let data = if chunks.is_empty() {
+            downloaded += size;
+            get(name, size)?
+        } else {
+            let mut full = Vec::with_capacity(size);
+            for hash in chunks {
+                let len = (size - full.len()).min(package::CHUNK);
+                let part = root.join("chunks").join(hash);
+                let bytes = if let Some(cached) = read(&part, len)
+                    .ok()
+                    .filter(|bytes| bytes.len() == len && digest(bytes) == *hash)
+                {
+                    cached
+                } else {
+                    let bytes = get(&format!("chunks/{hash}"), len)?;
+                    ensure!(
+                        bytes.len() == len && digest(&bytes) == *hash,
+                        "corrupt chunk"
+                    );
+                    downloaded += len;
+                    put(&part, &bytes)?;
+                    bytes
+                };
+                full.extend(bytes);
+            }
+            full
+        };
         pending.push((path, data.clone()));
         Ok(data)
     })?;
@@ -154,7 +181,7 @@ pub(super) fn cache(
         put(&root.join("signatures").join(&hash), sig)?;
     }
     put(&root.join("manifests").join(&hash), raw)?;
-    println!("manifest_sha256={hash} cache_hits={hits}/2");
+    println!("manifest_sha256={hash} cache_hits={hits}/2 asset_bytes={downloaded}");
     Ok(p)
 }
 pub fn offline(hash: &str) -> Result<Package> {
@@ -172,7 +199,7 @@ pub(super) fn restore(
     let raw = read(&root.join("manifests").join(hash), MANIFEST)?;
     ensure!(digest(&raw) == hash, "corrupt cached manifest");
     check(&raw, &root.join("signatures").join(hash))?;
-    package::load(&raw, |_, size, key| {
+    package::load(&raw, |_, size, key, _| {
         read(&root.join("objects").join(key), size)
     })
 }
