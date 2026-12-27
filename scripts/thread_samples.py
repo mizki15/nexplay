@@ -14,6 +14,7 @@ def sample(parent,done,dest):
     buf=c.create_string_buffer(8<<20)
     size=c.c_ulong()
     names={}
+    refresh=0
     with (dest/"threads.csv").open("w",buffering=262144) as out:
         out.write("qpc_us,pid,tid,state,reason,switches,cpu100ns\n")
         while not done.wait(.023):
@@ -27,6 +28,7 @@ def sample(parent,done,dest):
             clock=(before+time.perf_counter_ns())//2000
             off=0
             new=[]
+            refresh+=1
             while off+256<=size.value:
                 step,count=struct.unpack_from("<II",buf,off)
                 pid,ppid=struct.unpack_from("<QQ",buf,off+80)
@@ -40,7 +42,7 @@ def sample(parent,done,dest):
                         switches,state,why=struct.unpack_from("<III",buf,base+64)
                         if owner!=pid or state>10:
                             raise ValueError("Unsupported thread structure")
-                        if str(tid) not in names:
+                        if str(tid) not in names or (refresh%60==0 and not names[str(tid)][1]):
                             new.append((pid,tid))
                         out.write(f"{clock},{pid},{tid},{state},{why},{switches},{kernel+user}\n")
                 if not step:

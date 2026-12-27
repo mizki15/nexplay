@@ -27,7 +27,7 @@ def analyze(dest):
     result=summary(data,data["height"],data["duration_ms"],"main")
     spans=[]
     result["paced"]=data.get("paced",False)
-    first=end["ts"]-1000*result["seconds"]*1000
+    first=end["ts"]-result["seconds"]*1_000_000
     for e in marks:
         if not e["name"].startswith("nex-gap-") or e["ts"]<first+10000:
             continue
