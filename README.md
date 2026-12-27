@@ -1,6 +1,23 @@
 # NEXPLAY
 
-WindowsのネイティブアプリとChromeのWebGPUで、同じ3Dシーンを描画して比較する実験環境です。計画書のA（Rust + wgpu / DX12）とC（RustをWasmにコンパイル + WebGPU）を実装しています。B（Wasmtimeでゲームロジックを実行する版）は今後の対象です。
+NEXPLAYは、外部のWebAssemblyパッケージを読み込み、ホスト側で3Dシーンを描画するランタイムです。現在はWindows開発版で、信頼できる自作パッケージを対象にしています。既存のゲームシーンはネイティブ版とブラウザ版を比較するベンチマークとして使います。
+
+## NEXPLAYでパッケージを起動する
+
+Rustと `wasm32-unknown-unknown` ターゲットを用意し、リポジトリ直下で実行します。初回ビルドでWasmtimeなどの依存関係を取得します。
+
+```powershell
+./scripts/build-package.ps1
+./target/release/nexplay.exe run --manifest target/wave/manifest.json --dev
+```
+
+64本の柱が波打つサンプルが開きます。Wを押すと柱が高くなり、Escで終了します。既存の出力先は上書きしません。再ビルドには `./scripts/build-package.ps1 -Out target/wave2` のように新しいフォルダー名を指定してください。
+
+[パッケージ開発ガイド](RUNTIME.md) にURL配信、オフライン起動、Wasmの入出力仕様、テスト手順をまとめました。
+
+## 比較用ベンチマーク
+
+以降は従来のRust直接実行版とブラウザのWebGPU版の操作手順です。これらのシーンはホストに組み込まれています。
 
 ## 登山者を操作する
 
