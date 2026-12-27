@@ -1,0 +1,178 @@
+//! Development transport for a loopback static file server. No DNS or redirects.
+use super::package::{self, digest, read, valid_hash, Package, MANIFEST};
+use anyhow::{ensure, Context, Result};
+use std::{
+    fs,
+    io::{Read, Write},
+    net::{Ipv4Addr, TcpStream},
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
+
+struct Origin<'a> {
+    port: u16,
+    dir: &'a str,
+}
+impl<'a> Origin<'a> {
+    fn parse(url: &'a str) -> Result<Self> {
+        let (port, path) = url
+            .strip_prefix("http://127.0.0.1:")
+            .and_then(|s| s.split_once('/'))
+            .context("expected http://127.0.0.1:PORT/.../manifest.json")?;
+        let port = port.parse::<u16>()?;
+        ensure!(
+            port != 0
+                && path.len() < 2048
+                && path.split('/').all(|part| !matches!(part, "" | "." | "..")
+                    && part
+                        .bytes()
+                        .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))),
+            "invalid local URL"
+        );
+        let dir = path
+            .strip_suffix("manifest.json")
+            .filter(|d| d.is_empty() || d.ends_with('/'))
+            .context("expected manifest.json")?;
+        Ok(Self { port, dir })
+    }
+    fn get(&self, name: &str, max: usize) -> Result<Vec<u8>> {
+        let timeout = Duration::from_secs(5);
+        let mut socket =
+            TcpStream::connect_timeout(&(Ipv4Addr::LOCALHOST, self.port).into(), timeout)?;
+        socket.set_write_timeout(Some(timeout))?;
+        write!(
+            socket,
+            "GET /{}{name} HTTP/1.0\r\nHost: 127.0.0.1:{}\r\nConnection: close\r\n\r\n",
+            self.dir, self.port
+        )?;
+        let start = Instant::now();
+        let mut raw = vec![];
+        let mut buf = [0; 8192];
+        loop {
+            socket.set_read_timeout(Some(
+                timeout
+                    .checked_sub(start.elapsed())
+                    .context("download timeout")?,
+            ))?;
+            let n = socket.read(&mut buf)?;
+            if n == 0 {
+                break;
+            }
+            ensure!(raw.len() + n <= max + 16384, "response too large");
+            raw.extend_from_slice(&buf[..n]);
+        }
+        let end = raw
+            .windows(4)
+            .position(|s| s == b"\r\n\r\n")
+            .context("missing headers")?;
+        ensure!(end + 4 <= 16384, "oversize headers");
+        let mut lines = std::str::from_utf8(&raw[..end])?.lines();
+        let mut status = lines
+            .next()
+            .context("missing status")?
+            .split_ascii_whitespace();
+        ensure!(
+            matches!(status.next(), Some("HTTP/1.0" | "HTTP/1.1")) && status.next() == Some("200"),
+            "GET {name} failed"
+        );
+        let mut length = None;
+        for line in lines {
+            let (k, v) = line.split_once(':').context("bad header")?;
+            ensure!(
+                !k.eq_ignore_ascii_case("transfer-encoding")
+                    && !k.eq_ignore_ascii_case("content-encoding"),
+                "require plain static files"
+            );
+            if k.eq_ignore_ascii_case("content-length") {
+                ensure!(length.is_none(), "duplicate length");
+                length = Some(v.trim().parse::<usize>()?);
+            }
+        }
+        let data = raw.split_off(end + 4);
+        ensure!(
+            length == Some(data.len()) && data.len() <= max,
+            "invalid content length"
+        );
+        Ok(data)
+    }
+}
+
+fn root() -> Result<PathBuf> {
+    if let Some(path) = std::env::var_os("NEXPLAY_CACHE") {
+        return Ok(path.into());
+    }
+    Ok(
+        PathBuf::from(std::env::var_os("LOCALAPPDATA").context("set NEXPLAY_CACHE")?)
+            .join("NEXPLAY/cache-v1"),
+    )
+}
+fn put(path: &Path, bytes: &[u8]) -> Result<()> {
+    fs::create_dir_all(path.parent().unwrap())?;
+    let tmp = path.with_extension(format!("{}.part", std::process::id()));
+    let mut f = fs::File::create_new(&tmp)?;
+    let result = (|| {
+        f.write_all(bytes)?;
+        f.sync_all()?;
+        drop(f);
+        fs::rename(&tmp, path)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    Ok(result?)
+}
+pub fn online(url: &str) -> Result<Package> {
+    let origin = Origin::parse(url)?;
+    let root = root()?;
+    let raw = origin.get("manifest.json", MANIFEST)?;
+    let hash = digest(&raw);
+    let mut hits = 0;
+    let mut pending = vec![];
+    let p = package::load(&raw, |name, size, key| {
+        let path = root.join("objects").join(key);
+        if let Ok(data) = read(&path, size) {
+            if data.len() == size && digest(&data) == key {
+                hits += 1;
+                return Ok(data);
+            }
+        }
+        let data = origin.get(name, size)?;
+        pending.push((path, data.clone()));
+        Ok(data)
+    })?;
+    for (path, data) in pending {
+        put(&path, &data)?;
+    }
+    put(&root.join("manifests").join(&hash), &raw)?;
+    println!("manifest_sha256={hash} cache_hits={hits}/2");
+    Ok(p)
+}
+pub fn offline(hash: &str) -> Result<Package> {
+    ensure!(valid_hash(hash), "expected lowercase manifest SHA-256");
+    let root = root()?;
+    let raw = read(&root.join("manifests").join(hash), MANIFEST)?;
+    ensure!(digest(&raw) == hash, "corrupt cached manifest");
+    package::load(&raw, |_, size, key| {
+        read(&root.join("objects").join(key), size)
+    })
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn loopback_only() {
+        assert!(Origin::parse("http://127.0.0.1:8000/a/manifest.json").is_ok());
+        for s in [
+            "8080@host",
+            "80/..",
+            "80/%2e",
+            "80/dir?x",
+            "80/a\r\n",
+            "0",
+            "80//",
+        ] {
+            assert!(Origin::parse(&format!("http://127.0.0.1:{s}/manifest.json")).is_err());
+        }
+        assert!(Origin::parse("http://example.org:80/manifest.json").is_err());
+    }
+}

@@ -1,3 +1,4 @@
+mod delivery;
 mod guest;
 mod package;
 use anyhow::{ensure, Context, Result};
@@ -30,12 +31,24 @@ impl Session {
 }
 pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
     let args = args.iter().map(String::as_str).collect::<Vec<_>>();
-    let (package,opts)=match args.as_slice(){
- ["pack",src,"--out",out]=>{package::pack(Path::new(src),Path::new(out))?;return Ok(None);}
- ["validate",path]=>{println!("valid {}",package::local(Path::new(path))?.title);return Ok(None);}
- ["run","--manifest",path,"--dev",opts @ ..]=>(package::local(Path::new(path))?,opts),
- _=>anyhow::bail!("usage: pack DIR --out NEW_DIR | validate MANIFEST | run --manifest MANIFEST --dev [--ticks N [--capture FILE]]")
- };
+    let (package, opts) = match args.as_slice() {
+        ["pack", src, "--out", out] => {
+            package::pack(Path::new(src), Path::new(out))?;
+            return Ok(None);
+        }
+        ["validate", path] => {
+            println!("valid {}", package::local(Path::new(path))?.title);
+            return Ok(None);
+        }
+        ["run", "--manifest", path, "--dev", opts @ ..] => (package::local(Path::new(path))?, opts),
+        ["run", "--url", url, "--dev", opts @ ..] => (delivery::online(url)?, opts),
+        ["run", "--cached", hash, "--dev", opts @ ..] => (delivery::offline(hash)?, opts),
+        _ => anyhow::bail!(concat!(
+            "usage: pack DIR --out NEW_DIR | validate MANIFEST | ",
+            "run (--manifest PATH | --url URL | --cached SHA256) ",
+            "--dev [--ticks N [--capture FILE]]"
+        )),
+    };
     let (ticks, capture) = match opts {
         [] => (None, None),
         ["--ticks", n] => (Some(n.parse::<u32>()?), None),
