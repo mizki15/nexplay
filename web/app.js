@@ -154,11 +154,14 @@ async function main() {
   form.hidden = false;
   if (params.has("alpine")) {
     const mode=Number(params.get("alpine"));
-    if (![0,1,2].includes(mode)) throw Error("alpine must be 0, 1 or 2");
+    if (![0,1,2,3,4].includes(mode)) throw Error("alpine must be 0 to 4");
     viewer.alpine(mode);
     document.querySelector("header span").textContent="ALPINE RUN　 /　 WEBGPU";
-    document.querySelector("output").textContent=height+"p / "+["全件描画","カリング","カリング + LOD"][mode];
+    document.querySelector("output").textContent=height+"p / "+["全件描画","カリング","即時LOD","ヒステリシス","ヒステリシス＋フェード"][mode];
     form.hidden=true;
+    for(const a of document.querySelectorAll("#alpine-links a[href*='alpine']")) {
+      a.href=a.href.replace("height=1080","height="+height);
+    }
     for(const link of document.querySelectorAll("nav a")) link.href+="&alpine="+mode;
   } else if (params.has("visible")) {
     viewer.visibility(+settings.objects, +settings.visible, +settings.mode);

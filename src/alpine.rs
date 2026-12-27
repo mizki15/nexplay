@@ -3,6 +3,8 @@ use crate::alpine_mesh::{river, Mesh, COUNT};
 
 pub struct Alpine {
     pub mode: u32,
+    // Test-only projection multiplier with a frozen viewpoint.
+    probe: Option<(u32, f32)>,
     pub triangles: [u32; 4],
     pipeline: RenderPipeline,
     compute: ComputePipeline,
@@ -27,12 +29,14 @@ impl Alpine {
         let vertices = init(bytemuck::cast_slice(&mesh.vertices), BufferUsages::STORAGE);
         let index = init(bytemuck::cast_slice(&mesh.indices), BufferUsages::INDEX);
         let trees = init(bytemuck::cast_slice(&mesh.trees), BufferUsages::STORAGE);
-        let camera = init(&[0; 96], BufferUsages::UNIFORM | BufferUsages::COPY_DST);
+        let camera = init(&[0; 112], BufferUsages::UNIFORM | BufferUsages::COPY_DST);
         let ids = init(
             bytemuck::cast_slice(
                 &(0..COUNT)
                     .cycle()
                     .take(COUNT as usize * 3)
+                    // Three additional words per tree: tick, target LOD, fade position.
+                    .chain(std::iter::repeat_n(0, COUNT as usize * 3))
                     .collect::<Vec<_>>(),
             ),
             BufferUsages::STORAGE | BufferUsages::COPY_SRC,
@@ -106,6 +110,7 @@ impl Alpine {
         let triangles = mesh.ranges.map(|r| (r.end - r.start) / 3);
         Self {
             mode,
+            probe: None,
             triangles,
             pipeline,
             compute,
@@ -126,7 +131,8 @@ impl Alpine {
         render: Option<&QuerySet>,
         compute: Option<&QuerySet>,
     ) -> CommandEncoder {
-        let t = (tick % 2000) as f32 / 2000.;
+        let (pose, scale) = self.probe.unwrap_or((tick, 1.));
+        let t = (pose % 2000) as f32 / 2000.;
         let z = 5. - 105. * t;
         let eye = Vec3::new(
             river(z) + 1.2 * (t * 17.).sin(),
@@ -138,13 +144,14 @@ impl Alpine {
         let fov = 57f32.to_radians();
         let vp = Mat4::perspective_rh(fov, 16. / 9., 0.15, 240.)
             * Mat4::look_at_rh(eye, target, Vec3::Y);
-        let mut data = [0f32; 24];
+        let mut data = [0f32; 28];
         data[..16].copy_from_slice(&vp.to_cols_array());
         data[16..20].copy_from_slice(
-            &eye.extend((fov * 0.5).tan() * if self.mode == 2 { 1. } else { -1. })
+            &eye.extend((fov * 0.5).tan() * if self.mode >= 2 { 1. } else { -1. })
                 .to_array(),
         );
-        data[20..].copy_from_slice(&forward.extend(t * 30.).to_array());
+        data[24..].copy_from_slice(&[self.mode as f32, (tick % 2000) as f32, scale, 0.]);
+        data[20..24].copy_from_slice(&forward.extend(t * 30.).to_array());
         scene
             .queue
             .write_buffer(&self.camera, 0, bytemuck::bytes_of(&data));
@@ -198,7 +205,7 @@ impl Alpine {
             if self.mode == 0 {
                 pass.draw_indexed(start..start + self.triangles[1] * 3, 0, 0..COUNT);
             } else {
-                for i in 0..if self.mode == 2 { 3 } else { 1 } {
+                for i in 0..if self.mode >= 2 { 3 } else { 1 } {
                     pass.set_bind_group(0, &self.groups[i], &[]);
                     pass.draw_indexed_indirect(&self.args, i as u64 * 20);
                 }
@@ -210,9 +217,14 @@ impl Alpine {
 
 impl Scene {
     pub fn alpine(&mut self, mode: u32) {
-        assert!(mode <= 2);
+        assert!(mode <= 4);
         self.culling = None;
         self.world = Some(Alpine::new(&self.device, mode));
+    }
+
+    pub fn lod_probe(&mut self, pose: u32, scale: f32) {
+        assert!(scale.is_finite() && scale > 0.);
+        self.world.as_mut().unwrap().probe = Some((pose, scale));
     }
 
     pub async fn tree_ids(&self) -> Vec<u32> {
@@ -239,9 +251,16 @@ impl Scene {
             let count = words[level * 5 + 1];
             assert!(count <= COUNT);
             let start = 15 + level * COUNT as usize;
-            ids.extend_from_slice(&words[start..start + count as usize]);
+            ids.extend(
+                words[start..start + count as usize]
+                    .iter()
+                    .map(|x| x & 65535),
+            );
         }
         ids.sort_unstable();
+        if w.mode == 4 {
+            ids.dedup();
+        }
         assert!(ids.iter().all(|&i| i < COUNT) && ids.windows(2).all(|p| p[0] != p[1]));
         ids
     }

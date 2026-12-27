@@ -1,4 +1,4 @@
-struct Camera { vp: mat4x4f, eye: vec4f, forward: vec4f }
+struct Camera { vp: mat4x4f, eye: vec4f, forward: vec4f, lod: vec4f }
 struct Vertex { pos: vec4f, normal: vec4f }
 @group(0) @binding(0) var<uniform> cam: Camera;
 @group(0) @binding(1) var<storage,read> vertices: array<Vertex>;
@@ -11,6 +11,7 @@ struct Out {
     @location(1) normal: vec3f,
     @location(2) @interpolate(flat) kind: u32,
     @location(3) tint: vec3f,
+    @location(4) @interpolate(flat) mask: u32,
 }
 @vertex fn vs(@builtin(vertex_index) i:u32,@builtin(instance_index) slot:u32)->Out {
     let v=vertices[i];
@@ -22,10 +23,13 @@ struct Out {
         let right=normalize(cross(cam.forward.xyz,vec3f(0,1,0)));
         let up=cross(right,cam.forward.xyz);
         let ray=cam.forward.xyz+(xy.x*1.777778*right+xy.y*up)*abs(cam.eye.w);
-        return Out(vec4f(xy,0.999999,1.),cam.eye.xyz+ray*300.,vec3f(0,1,0),0u,tint);
+        return Out(vec4f(xy,0.999999,1.),cam.eye.xyz+ray*300.,vec3f(0,1,0),0u,tint,0u);
     }
+    var mask=0u;
     if kind>=4u {
-        let id=ids[slot];
+        let packed=ids[slot];
+        let id=packed & 65535u;
+        mask=packed>>16u;
         let t=trees[id];
         p=p*t.w+t.xyz;
         if kind==5u {
@@ -34,7 +38,7 @@ struct Out {
             if id%19u==4u {tint*=vec3f(2.25,1.5,0.7);}
         }else{tint*=vec3f(0.33,0.205,0.135);}
     }
-    return Out(cam.vp*vec4f(p,1.),p,v.normal.xyz,kind,tint);
+    return Out(cam.vp*vec4f(p,1.),p,v.normal.xyz,kind,tint,mask);
 }
 
 fn hash(p:vec2f)->f32 {
@@ -56,6 +60,13 @@ fn noise(p:vec2f)->f32{
 const light=vec3f(-0.635,0.673,0.378);
 const mist=vec3f(0.88,0.86,0.77);
 @fragment fn fs(v:Out)->@location(0) vec4f{
+    // Stable screen-space ordered dither. Exactly one mesh owns each
+    // sample, so depth writes work without sorting translucent geometry.
+    if v.mask!=0u {
+        let xy=vec2u(v.clip.xy);
+        let rank=(xy.x*3u+xy.y*5u+(xy.y&1u)*4u)&7u;
+        if (rank<(v.mask&7u)) != ((v.mask&16u)!=0u) {discard;}
+    }
     let delta=v.pos-cam.eye.xyz;
     let dir=normalize(delta);
     let dist=length(delta);

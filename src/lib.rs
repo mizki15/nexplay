@@ -278,6 +278,9 @@ mod web {
         pub fn alpine(&mut self, mode: u32) {
             self.0.alpine(mode)
         }
+        pub fn lod_probe(&mut self, pose: u32, scale: f32) {
+            self.0.lod_probe(pose, scale)
+        }
         pub async fn tree_ids(&self) -> Vec<u32> {
             self.0.tree_ids().await
         }
