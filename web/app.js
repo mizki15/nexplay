@@ -23,7 +23,8 @@ async function main() {
     preview.height = height;
     preview.ondblclick = () => preview.requestFullscreen();
   }
-  const viewer = await Viewer.open(preview, height, rounds > 0 || params.has("sweep") || params.has("batches") || params.has("cull") || params.has("alpine"));
+  const probe = token && params.get("pacing")==="profile" ? (await import("./pacing.js")).diagnostics() : null;
+  const viewer = await Viewer.open(preview, height, !!probe || rounds > 0 || params.has("sweep") || params.has("batches") || params.has("cull") || params.has("alpine"));
   if (token) {
     const adapter = await navigator.gpu.requestAdapter({powerPreference:"high-performance"});
     const {vendor, architecture, description, device, isFallbackAdapter} = adapter.info;
@@ -130,11 +131,14 @@ async function main() {
         viewer.alpine(Number(params.get("lodDisplay")));
         status.hidden=true;
       }
+      if (probe) console.info("NEXPLAY start",document.visibilityState,document.hasFocus());
       const result = await new Promise((resolve,reject) => {
-        function frame() {
+        function frame(time) {
           try {
+            probe?.begin(time);
             const active = !document.hidden && document.hasFocus();
             const report = replay.step(viewer,active);
+            probe?.end(!!report);
             if (report) resolve(JSON.parse(report));
             else requestAnimationFrame(frame);
           } catch(e) { reject(e); }
@@ -143,6 +147,7 @@ async function main() {
       });
       result.browser = navigator.userAgent;
       result.adapter_probe = {vendor, architecture, description, device, isFallbackAdapter};
+      if (probe) result.probe=await probe.collect();
       result.dpr = devicePixelRatio;
       result.viewport = [innerWidth,innerHeight];
       await send("run.json",JSON.stringify(result));

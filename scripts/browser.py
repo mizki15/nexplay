@@ -8,7 +8,37 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic=False, sweep=None, batches=False, cull=False, alpine=False, lod=None, probe=False):
+def activate(pid):
+    # Limit activation to the dedicated benchmark window at launch.
+    import ctypes as c
+    from ctypes import wintypes as w
+    import time
+    user=c.WinDLL("user32")
+    user.GetWindowThreadProcessId.argtypes=[w.HWND,c.POINTER(w.DWORD)]
+    user.IsWindowVisible.argtypes=[w.HWND]
+    user.GetWindowTextW.argtypes=[w.HWND,w.LPWSTR,c.c_int]
+    user.SetForegroundWindow.argtypes=[w.HWND]
+    callback=c.WINFUNCTYPE(w.BOOL,w.HWND,w.LPARAM)
+    found=[]
+    @callback
+    def visit(hwnd,_):
+        owner=w.DWORD()
+        user.GetWindowThreadProcessId(hwnd,c.byref(owner))
+        if owner.value==pid and user.IsWindowVisible(hwnd):
+            title=c.create_unicode_buffer(200)
+            user.GetWindowTextW(hwnd,title,len(title))
+            if title.value.startswith("NEXPLAY"):
+                found.append(hwnd)
+        return True
+    for _ in range(30):
+        user.EnumWindows(visit,0)
+        if found:
+            user.SetForegroundWindow(found[0])
+            return
+        time.sleep(.1)
+
+
+def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic=False, sweep=None, batches=False, cull=False, alpine=False, lod=None, probe=False, pacing=None, trace=False):
     token = secrets.token_hex(20)
     done = threading.Event()
     allowed = {"0.bgra","600.bgra","1800.bgra","run.json","error.txt"}
@@ -61,6 +91,8 @@ def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic
         url = f"http://127.0.0.1:{server.server_port}/?run={token}&frames={frames}&warmup={warmup}&height={height}&duration={duration}&diagnostic={int(diagnostic)}"
         if sweep is not None:
             url += f"&sweep={sweep}"
+        if pacing:
+            url += f"&pacing={pacing}"
         if probe:
             url += "&lodProbe=1"
         if lod is not None:
@@ -80,16 +112,33 @@ def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic
             cmd[-1:] = ["--start-maximized", "--app=" + url]
         else:
             cmd.insert(1,"--headless=new")
+        if trace:
+            seconds=(warmup+duration)//1000+5
+            cmd[1:1]=["--trace-startup=devtools.timeline,blink.user_timing,v8,toplevel",
+                      "--trace-startup-format=json",f"--trace-startup-duration={seconds}",
+                      f"--trace-startup-file={dest.resolve() / 'trace.json'}"]
         with (dest / "chrome.log").open("wb") as log:
             proc = subprocess.Popen(cmd, stderr=log)
             try:
-                for _ in range(180):
+                if pacing:
+                    activate(proc.pid)
+                for _ in range((duration+warmup)//1000+25 if pacing else 180):
                     if done.wait(1):
                         break
                     if proc.poll() is not None:
                         raise RuntimeError(f"Chrome exited. See {dest}/chrome.log")
                 else:
                     raise TimeoutError("Chrome exceeded 180 seconds")
+                if trace:
+                    import time
+                    for _ in range(60):
+                        file=dest/"trace.json"
+                        if file.exists() and file.stat().st_size>10:
+                            with file.open("rb") as f:
+                                f.seek(-10,2)
+                                if f.read().rstrip().endswith(b"}"):
+                                    break
+                        time.sleep(.5)
                 if (dest / "error.txt").exists():
                     raise RuntimeError((dest / "error.txt").read_text(encoding="utf8"))
             finally:
