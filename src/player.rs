@@ -243,6 +243,22 @@ impl crate::Scene {
 mod tests {
     use super::*;
     #[test]
+    fn no_air_jump_or_held_repeat() {
+        let field = Field::new(&Mesh::build());
+        let mut p = Player::spawn(&field, 1);
+        let initial = p.pos;
+        p.advance(&field, JUMP, STEP / 2.);
+        p.advance(&field, 0, STEP / 2.);
+        assert!(!p.grounded);
+        let speed = p.speed_y;
+        p.advance(&field, JUMP, STEP);
+        assert!(p.speed_y < speed);
+        for _ in 0..240 {
+            p.advance(&field, JUMP, STEP);
+        }
+        assert!(p.grounded && p.pos.distance(initial) < 0.001);
+    }
+    #[test]
     fn jumps_collisions_and_fixed_step() {
         let f = Field::new(&Mesh::build());
         for (point, hit) in [(1, 2), (2, 1)] {
