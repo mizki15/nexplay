@@ -53,9 +53,10 @@ impl Replay {
         if end - self.samples[0].1 < self.duration as f64 {
             return None;
         }
+        let out = resolution(scene.output_height);
         Some(
             json!({"samples":self.samples,"gpu":scene.info,"height":scene.size.height,
-      "width":scene.size.width,"surface":[W,H],"unfocused":self.unfocused,"timeouts":self.timeouts,
+      "width":scene.size.width,"lod":scene.world.as_ref().map(|w|w.mode),"surface":[out.width,out.height],"unfocused":self.unfocused,"timeouts":self.timeouts,
       "duration_ms":self.duration,"warmup_ms":self.warmup})
             .to_string(),
         )

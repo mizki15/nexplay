@@ -14,6 +14,10 @@ async function main() {
   const height = Number(params.get("height") || 720);
   const rounds = token ? Number(params.get("diagnostic")) : 0;
   const preview = document.querySelector("canvas");
+  if (params.has("lodDisplay")) {
+    preview.width=1920;
+    preview.height=1080;
+  }
   if (!token) {
     preview.width = height * 16 / 9;
     preview.height = height;
@@ -25,6 +29,17 @@ async function main() {
     const {vendor, architecture, description, device, isFallbackAdapter} = adapter.info;
     if (isFallbackAdapter) throw Error("Software adapter");
     viewer.draw(0);
+    if (params.has("lodProbe")) {
+      const plan=await (await fetch("/plan/"+token)).json();
+      let last=-1;
+      for(const [i,[mode,tick,pose,scale]] of plan.entries()){
+        if(last!==mode){viewer.alpine(mode);last=mode;}
+        viewer.lod_probe(pose,scale);
+        await send(i+".bgra",await viewer.capture(tick));
+      }
+      await send("run.json",JSON.stringify({count:plan.length,vendor,architecture}));
+      return;
+    }
     if (params.has("alpine")) {
       const plan = await (await fetch("/plan/" + token)).json();
       const frames = Number(params.get("frames"));
@@ -110,7 +125,11 @@ async function main() {
       status.textContent = "表示計測中　" + height + "p　 /　" + duration/1000 + " 秒";
       const replay = Replay.begin(+params.get("warmup"), duration);
       const canvas = document.querySelector("canvas");
-      canvas.style.width = (1280 / devicePixelRatio) + "px";
+      canvas.style.width = (canvas.width / devicePixelRatio) + "px";
+      if (params.has("lodDisplay")) {
+        viewer.alpine(Number(params.get("lodDisplay")));
+        status.hidden=true;
+      }
       const result = await new Promise((resolve,reject) => {
         function frame() {
           try {

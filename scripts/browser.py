@@ -8,13 +8,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic=False, sweep=None, batches=False, cull=False, alpine=False):
+def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic=False, sweep=None, batches=False, cull=False, alpine=False, lod=None, probe=False):
     token = secrets.token_hex(20)
     done = threading.Event()
     allowed = {"0.bgra","600.bgra","1800.bgra","run.json","error.txt"}
     if sweep is not None and frames == 0:
         allowed.update(f"{n}-{t}.bgra" for n in [1000,4000,10000] for t in [0,600,1800])
 
+    if probe:
+        allowed.update(f"{i}.bgra" for i,_ in enumerate(json.loads((dest/"plan.json").read_text())))
     if alpine and frames == 0:
         ticks=json.loads((dest/"plan.json").read_text())
         allowed.update(f"{m}-{int(t)}.bgra" for m in range(3) for t in ticks)
@@ -30,7 +32,7 @@ def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic
             pass
 
         def do_GET(self):
-            if (batches or cull or alpine) and self.path == f"/plan/{token}":
+            if (batches or cull or alpine or probe) and self.path == f"/plan/{token}":
                 payload = (dest / "plan.json").read_bytes()
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
@@ -59,6 +61,10 @@ def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic
         url = f"http://127.0.0.1:{server.server_port}/?run={token}&frames={frames}&warmup={warmup}&height={height}&duration={duration}&diagnostic={int(diagnostic)}"
         if sweep is not None:
             url += f"&sweep={sweep}"
+        if probe:
+            url += "&lodProbe=1"
+        if lod is not None:
+            url += f"&lodDisplay={lod}"
         if alpine:
             url += "&alpine=1"
         if cull:
@@ -67,7 +73,10 @@ def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic
             url += "&batches=1"
         cmd = [chrome, "--enable-gpu", "--no-first-run",
                "--no-default-browser-check", f"--user-data-dir={ROOT / '.tools/chrome-test'}", url]
-        if duration:
+        if lod is not None:
+            cmd[-2:] = [f"--user-data-dir={ROOT / '.tools/lod-display'}","--enable-logging=stderr",
+                        "--start-fullscreen",url]
+        elif duration:
             cmd[-1:] = ["--start-maximized", "--app=" + url]
         else:
             cmd.insert(1,"--headless=new")

@@ -14,6 +14,7 @@ struct App {
     tick: u32,
     height: u32,
     full_size: bool,
+    lod: Option<u32>,
     replay: Option<(Replay, std::path::PathBuf)>,
 }
 
@@ -22,18 +23,27 @@ impl ApplicationHandler for App {
         if self.state.is_some() {
             return;
         }
-        let out = resolution(if self.full_size { self.height } else { H });
+        let out = resolution(if self.lod.is_some() {
+            1080
+        } else if self.full_size {
+            self.height
+        } else {
+            H
+        });
         let window = Arc::new(
             events
                 .create_window(
                     Window::default_attributes()
                         .with_title("NEXPLAY  /  S1   •   Native")
-                        .with_decorations(!self.full_size)
+                        .with_decorations(!self.full_size && self.lod.is_none())
                         .with_resizable(false)
                         .with_inner_size(PhysicalSize::new(out.width, out.height)),
                 )
                 .unwrap(),
         );
+        if self.lod.is_some() {
+            window.set_outer_position(winit::dpi::PhysicalPosition::new(0, 0));
+        }
         let i = instance();
         let surface = i.create_surface(window.clone()).unwrap();
         let mut scene = pollster::block_on(Scene::create(
@@ -43,7 +53,10 @@ impl ApplicationHandler for App {
             false,
             out.height,
         ));
-        if self.replay.is_none() {
+        if let Some(m) = self.lod {
+            scene.alpine(m);
+            window.set_title("NEXPLAY / Alpine Run");
+        } else if self.replay.is_none() {
             if let Ok(m) = std::env::var("NEXPLAY_ALPINE") {
                 scene.alpine(m.parse().unwrap());
                 window.set_title("NEXPLAY / Alpine Run");
@@ -102,6 +115,24 @@ fn main() {
             let mut scene = Scene::create(&instance(), None, height, true, H).await;
             let result = scene.alpine_scan(frames, warm, plan).await;
             std::fs::write(dir.join("run.json"), result.to_string()).unwrap();
+        });
+        return;
+    }
+    if mode.as_deref() == Some("--lod-probe") {
+        let dir = std::path::PathBuf::from(args.next().unwrap());
+        let plan: Vec<(u32, u32, u32, f32)> =
+            serde_json::from_slice(&std::fs::read(dir.join("plan.json")).unwrap()).unwrap();
+        pollster::block_on(async {
+            let mut scene = Scene::at(&instance(), None, height).await;
+            let mut previous = None;
+            for (i, (mode, tick, pose, scale)) in plan.into_iter().enumerate() {
+                if previous != Some(mode) {
+                    scene.alpine(mode);
+                    previous = Some(mode);
+                }
+                scene.lod_probe(pose, scale);
+                std::fs::write(dir.join(format!("{i}.bgra")), scene.capture(tick).await).unwrap();
+            }
         });
         return;
     }
@@ -231,10 +262,12 @@ fn main() {
         });
         return;
     }
+    let mut lod = None;
     let replay = if mode.as_deref() == Some("--display") {
         let out = args.next().unwrap().into();
         let warm = args.next().unwrap().parse().unwrap();
         let duration = args.next().unwrap().parse().unwrap();
+        lod = args.next().map(|v| v.parse().unwrap());
         Some((Replay::begin(warm, duration), out))
     } else {
         None
@@ -245,6 +278,7 @@ fn main() {
             height,
             full_size: mode.as_deref() == Some("--full-size"),
             replay,
+            lod,
             ..Default::default()
         })
         .unwrap();
