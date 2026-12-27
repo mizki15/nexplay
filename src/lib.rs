@@ -7,6 +7,7 @@ pub use cull::Path;
 mod display;
 mod explore;
 mod player;
+pub mod protocol;
 mod replay;
 mod timing;
 mod workload;
