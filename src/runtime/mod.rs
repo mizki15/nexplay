@@ -1,6 +1,9 @@
+#[cfg(windows)]
+mod container;
 mod delivery;
 mod guest;
 mod package;
+mod probe;
 mod secure;
 mod worker;
 use anyhow::{ensure, Context, Result};
@@ -35,6 +38,10 @@ impl Session {
 pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
     let args = args.iter().map(String::as_str).collect::<Vec<_>>();
     let (package, opts, trust) = match args.as_slice() {
+        ["sandbox-check"] => {
+            probe::check()?;
+            return Ok(None);
+        }
         ["pack", src, "--out", out] => {
             package::pack(Path::new(src), Path::new(out))?;
             return Ok(None);

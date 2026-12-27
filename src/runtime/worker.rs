@@ -5,73 +5,20 @@ use anyhow::{ensure, Context, Result};
 use nexplay::protocol::{World, MAX_BYTES};
 use std::{
     io::{Read, Write},
-    process::{Child, Command, Stdio},
     sync::mpsc::{self, Receiver, SyncSender},
     time::Duration,
 };
 
 #[cfg(windows)]
+use super::container::Child;
+#[cfg(not(windows))]
+use std::process::{Child, Command, Stdio};
+#[cfg(windows)]
 mod job {
+    use super::Child;
     use anyhow::Result;
-    use std::{
-        os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle},
-        process::Child,
-    };
+    use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
     use windows_sys::Win32::System::JobObjects::*;
-
-    pub fn lower_integrity() -> Result<()> {
-        use std::ptr::{null, null_mut};
-        use windows_sys::Win32::{
-            Security::*,
-            System::{
-                SystemServices::SE_GROUP_INTEGRITY,
-                Threading::{GetCurrentProcess, OpenProcessToken},
-            },
-        };
-        // SAFETY: the pseudo handle belongs to this worker. The token is closed
-        // by OwnedHandle. The aligned SID buffer lives through SetTokenInformation.
-        unsafe {
-            let mut raw = null_mut();
-            if OpenProcessToken(
-                GetCurrentProcess(),
-                TOKEN_ADJUST_DEFAULT | TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY,
-                &mut raw,
-            ) == 0
-            {
-                return Err(std::io::Error::last_os_error().into());
-            }
-            let token = OwnedHandle::from_raw_handle(raw);
-            let mut sid = [0u32; SECURITY_MAX_SID_SIZE as usize / 4];
-            let mut size = SECURITY_MAX_SID_SIZE;
-            if CreateWellKnownSid(
-                WinLowLabelSid,
-                null_mut(),
-                sid.as_mut_ptr().cast(),
-                &mut size,
-            ) == 0
-            {
-                return Err(std::io::Error::last_os_error().into());
-            }
-            let label = TOKEN_MANDATORY_LABEL {
-                Label: SID_AND_ATTRIBUTES {
-                    Sid: sid.as_mut_ptr().cast(),
-                    Attributes: SE_GROUP_INTEGRITY as u32,
-                },
-            };
-            if AdjustTokenPrivileges(token.as_raw_handle(), 1, null(), 0, null_mut(), null_mut())
-                == 0
-                || SetTokenInformation(
-                    token.as_raw_handle(),
-                    TokenIntegrityLevel,
-                    (&label as *const TOKEN_MANDATORY_LABEL).cast(),
-                    std::mem::size_of_val(&label) as u32 + size,
-                ) == 0
-            {
-                return Err(std::io::Error::last_os_error().into());
-            }
-        }
-        Ok(())
-    }
 
     pub fn confine(child: &Child) -> Result<OwnedHandle> {
         // SAFETY: the job is uniquely owned, the process handle is borrowed from
@@ -121,10 +68,18 @@ fn read_frame(input: &mut impl Read, max: usize) -> Result<Vec<u8>> {
 
 pub fn serve() -> Result<()> {
     #[cfg(windows)]
-    job::lower_integrity().context("worker token setup")?;
+    super::container::require_container().context("worker token setup")?;
     let mut input = std::io::stdin().lock();
     let mut out = std::io::stdout().lock();
-    let module = guest::compile(&read_frame(&mut input, 16 << 20)?)?;
+    let bytes = read_frame(&mut input, 16 << 20)?;
+    if bytes.is_empty() {
+        write_frame(&mut out, &[])?;
+        return write_frame(
+            &mut out,
+            &super::probe::sample(&read_frame(&mut input, 8192)?)?,
+        );
+    }
+    let module = guest::compile(&bytes)?;
     write_frame(&mut out, &[])?;
     read_frame(&mut input, 0)?;
     let mut g = guest::Guest::new(&module)?;
@@ -153,23 +108,17 @@ impl Drop for Worker {
     }
 }
 impl Worker {
-    pub fn compile(wasm: Vec<u8>, materials: usize) -> Result<Self> {
-        let mut cmd = Command::new(std::env::current_exe()?);
-        cmd.arg("--nxp-worker")
+    pub(super) fn spawn(materials: usize) -> Result<Self> {
+        #[cfg(windows)]
+        let mut child = super::container::spawn()?;
+        #[cfg(not(windows))]
+        let mut child = Command::new(std::env::current_exe()?)
+            .arg("--nxp-worker")
             .env_clear()
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::inherit());
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            cmd.creation_flags(windows_sys::Win32::System::Threading::CREATE_NO_WINDOW);
-            cmd.env(
-                "SystemRoot",
-                std::env::var_os("SystemRoot").context("SystemRoot")?,
-            );
-        }
-        let mut child = cmd.spawn()?;
+            .stderr(Stdio::inherit())
+            .spawn()?;
         // Never send package bytes until the OS limits have been applied.
         #[cfg(windows)]
         let job = match job::confine(&child) {
@@ -184,7 +133,7 @@ impl Worker {
         let mut output = child.stdout.take().unwrap();
         let (send, requests) = mpsc::sync_channel::<Vec<u8>>(1);
         let (reply, recv) = mpsc::sync_channel(1);
-        let mut worker = Self {
+        let worker = Self {
             child,
             send,
             recv,
@@ -205,13 +154,18 @@ impl Worker {
                     }
                 }
             })?;
+        Ok(worker)
+    }
+    pub fn compile(wasm: Vec<u8>, materials: usize) -> Result<Self> {
+        ensure!(!wasm.is_empty(), "empty module");
+        let mut worker = Self::spawn(materials)?;
         ensure!(
             worker.exchange(wasm, 15)?.is_empty(),
             "unexpected compile response"
         );
         Ok(worker)
     }
-    fn exchange(&mut self, data: Vec<u8>, seconds: u64) -> Result<Vec<u8>> {
+    pub(super) fn exchange(&mut self, data: Vec<u8>, seconds: u64) -> Result<Vec<u8>> {
         self.send
             .try_send(data)
             .map_err(|_| anyhow::anyhow!("worker unavailable"))?;

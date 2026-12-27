@@ -195,7 +195,10 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let height = std::env::var("NEXPLAY_HEIGHT").map_or(H, |v| v.parse().unwrap());
     let mode = args.next();
-    let runtime = if matches!(mode.as_deref(), Some("pack" | "validate" | "run")) {
+    let runtime = if matches!(
+        mode.as_deref(),
+        Some("pack" | "validate" | "run" | "sandbox-check")
+    ) {
         match runtime::cli(&std::env::args().skip(1).collect::<Vec<_>>(), height) {
             Ok(None) => return,
             Ok(r) => r,
