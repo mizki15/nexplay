@@ -123,12 +123,19 @@ fn put(path: &Path, bytes: &[u8]) -> Result<()> {
 }
 pub fn online(url: &str) -> Result<Package> {
     let origin = Origin::parse(url)?;
-    let root = root()?;
     let raw = origin.get("manifest.json", MANIFEST)?;
-    let hash = digest(&raw);
+    cache(&raw, None, |name, size| origin.get(name, size))
+}
+pub(super) fn cache(
+    raw: &[u8],
+    sig: Option<&[u8]>,
+    get: impl Fn(&str, usize) -> Result<Vec<u8>>,
+) -> Result<Package> {
+    let root = root()?;
+    let hash = digest(raw);
     let mut hits = 0;
     let mut pending = vec![];
-    let p = package::load(&raw, |name, size, key| {
+    let p = package::load(raw, |name, size, key| {
         let path = root.join("objects").join(key);
         if let Ok(data) = read(&path, size) {
             if data.len() == size && digest(&data) == key {
@@ -136,22 +143,32 @@ pub fn online(url: &str) -> Result<Package> {
                 return Ok(data);
             }
         }
-        let data = origin.get(name, size)?;
+        let data = get(name, size)?;
         pending.push((path, data.clone()));
         Ok(data)
     })?;
     for (path, data) in pending {
         put(&path, &data)?;
     }
-    put(&root.join("manifests").join(&hash), &raw)?;
+    if let Some(sig) = sig {
+        put(&root.join("signatures").join(&hash), sig)?;
+    }
+    put(&root.join("manifests").join(&hash), raw)?;
     println!("manifest_sha256={hash} cache_hits={hits}/2");
     Ok(p)
 }
 pub fn offline(hash: &str) -> Result<Package> {
+    restore(hash, |_, _| Ok(()))
+}
+pub(super) fn restore(
+    hash: &str,
+    check: impl FnOnce(&[u8], &Path) -> Result<()>,
+) -> Result<Package> {
     ensure!(valid_hash(hash), "expected lowercase manifest SHA-256");
     let root = root()?;
     let raw = read(&root.join("manifests").join(hash), MANIFEST)?;
     ensure!(digest(&raw) == hash, "corrupt cached manifest");
+    check(&raw, &root.join("signatures").join(hash))?;
     package::load(&raw, |_, size, key| {
         read(&root.join("objects").join(key), size)
     })

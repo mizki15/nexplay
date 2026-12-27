@@ -1,6 +1,7 @@
 mod delivery;
 mod guest;
 mod package;
+mod secure;
 use anyhow::{ensure, Context, Result};
 use sha2::{Digest, Sha256};
 use std::path::Path;
@@ -40,13 +41,23 @@ pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
             println!("valid {}", package::local(Path::new(path))?.title);
             return Ok(None);
         }
+        ["run", "--url", url, "--key", key, "--ca", ca, opts @ ..] => (
+            secure::online(url, Path::new(key), Some(Path::new(ca)))?,
+            opts,
+        ),
+        ["run", "--url", url, "--key", key, opts @ ..] => {
+            (secure::online(url, Path::new(key), None)?, opts)
+        }
+        ["run", "--cached", hash, "--key", key, opts @ ..] => {
+            (secure::cached(hash, Path::new(key))?, opts)
+        }
         ["run", "--manifest", path, "--dev", opts @ ..] => (package::local(Path::new(path))?, opts),
         ["run", "--url", url, "--dev", opts @ ..] => (delivery::online(url)?, opts),
         ["run", "--cached", hash, "--dev", opts @ ..] => (delivery::offline(hash)?, opts),
         _ => anyhow::bail!(concat!(
             "usage: pack DIR --out NEW_DIR | validate MANIFEST | ",
             "run (--manifest PATH | --url URL | --cached SHA256) ",
-            "--dev [--ticks N [--capture FILE]]"
+            "(--dev | --key DER [--ca PEM]) [--ticks N [--capture FILE]]"
         )),
     };
     let (ticks, capture) = match opts {
