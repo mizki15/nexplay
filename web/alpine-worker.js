@@ -1,3 +1,4 @@
+import {advance} from "./preview-clock.js";
 import init, { Viewer, Replay } from "./pkg/nexplay.js";
 
 let paused=false;
@@ -22,7 +23,7 @@ async function start({canvas,height,mode,duration,warmup}) {
           return;
         }
       } else if(!paused){
-        if(last!==null) tick+=(now-last)*0.06;
+        tick=advance(tick,last,now);
         viewer.draw(Math.floor(tick));
       }
       last=paused ? null : now;

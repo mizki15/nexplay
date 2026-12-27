@@ -1,3 +1,4 @@
+import {advance} from "./preview-clock.js";
 import init, { Viewer, Replay } from "./pkg/nexplay.js";
 const status = document.querySelector("pre");
 const button = document.querySelector("button");
@@ -234,7 +235,7 @@ async function main() {
   const alpine = params.has("alpine");
   function animate(now) {
     if (running) {
-      if (alpine && last !== null) tick += (now - last) * 0.06;
+      if (alpine) tick = advance(tick,last,now);
       viewer.draw(Math.floor(tick));
       if (!alpine) tick++;
     }
