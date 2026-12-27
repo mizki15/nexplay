@@ -126,6 +126,7 @@ def summarize(base,mode,frames,plan):
 
 
 def main():
+    from alpine_report import render
     parser=argparse.ArgumentParser()
     parser.add_argument("--quick",action="store_true")
     parser.add_argument("--chrome",default=r"C:\Program Files\Google\Chrome\Application\chrome.exe")
@@ -152,6 +153,8 @@ def main():
         print({key:round(result[m][key]["fps"]) for key in MODES},flush=True)
     if result["A"]["mesh"]!=result["C"]["mesh"]:
         raise ValueError("Mismatched geometry")
+    render(base)
+    print(base/"report.html")
 
 
 if __name__=="__main__":
