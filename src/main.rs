@@ -12,6 +12,7 @@ use winit::{
 struct App {
     state: Option<(Arc<Window>, wgpu::Surface<'static>, Scene)>,
     tick: u32,
+    alpine_start: Option<std::time::Instant>,
     height: u32,
     full_size: bool,
     lod: Option<u32>,
@@ -60,6 +61,7 @@ impl ApplicationHandler for App {
             if let Ok(m) = std::env::var("NEXPLAY_ALPINE") {
                 scene.alpine(m.parse().unwrap());
                 window.set_title("NEXPLAY / Alpine Run");
+                self.alpine_start = Some(std::time::Instant::now());
             } else if let Ok(p) = std::env::var("NEXPLAY_VISIBLE") {
                 let n = std::env::var("NEXPLAY_OBJECTS").map_or(10000, |v| v.parse().unwrap());
                 let path = std::env::var("NEXPLAY_DRAW_MODE").map_or(2, |v| v.parse().unwrap());
@@ -93,7 +95,10 @@ impl ApplicationHandler for App {
                         return;
                     }
                 } else {
-                    scene.present(s, self.tick);
+                    let tick = self.alpine_start.map_or(self.tick, |start| {
+                        (start.elapsed().as_secs_f64() * 60.) as u32
+                    });
+                    scene.present(s, tick);
                 }
                 self.tick = self.tick.wrapping_add(1);
                 w.request_redraw();

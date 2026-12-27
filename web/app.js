@@ -192,9 +192,15 @@ async function main() {
       link.href = url.href;
     }
   }
-  let running = true, tick = 0;
-  function animate() {
-    if (running) viewer.draw(tick++);
+  let running = true, tick = 0, last = null;
+  const alpine = params.has("alpine");
+  function animate(now) {
+    if (running) {
+      if (alpine && last !== null) tick += (now - last) * 0.06;
+      viewer.draw(Math.floor(tick));
+      if (!alpine) tick++;
+    }
+    last = running ? now : null;
     requestAnimationFrame(animate);
   }
   button.disabled = false;
@@ -202,7 +208,7 @@ async function main() {
     running = !running;
     button.textContent = running ? "一時停止" : "再開";
   };
-  animate();
+  requestAnimationFrame(animate);
 }
 main().catch(error => {
   status.textContent = String(error);
