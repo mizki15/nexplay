@@ -2,13 +2,15 @@ mod delivery;
 mod guest;
 mod package;
 mod secure;
+mod worker;
 use anyhow::{ensure, Context, Result};
 use sha2::{Digest, Sha256};
 use std::path::Path;
+pub use worker::serve;
 
 pub struct Session {
     pub title: String,
-    guest: guest::Guest,
+    guest: worker::Worker,
     materials: Vec<[f32; 3]>,
     next: u32,
     credit: f64,
@@ -66,7 +68,8 @@ pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
         ["--ticks", n, "--capture", path] => (Some(n.parse::<u32>()?), Some(path)),
         _ => anyhow::bail!("expected --ticks N [--capture FILE]"),
     };
-    let mut guest = guest::Guest::new(&package)?;
+    let mut guest = package.worker;
+    guest.start()?;
     if let Some(n) = ticks {
         ensure!(n > 0, "ticks must be positive");
         let mut hash = Sha256::new();

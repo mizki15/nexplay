@@ -180,6 +180,18 @@ impl ApplicationHandler for App {
     }
 }
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--nxp-worker") {
+        if let Err(e) = runtime::serve() {
+            let msg: String = format!("{e:#}")
+                .chars()
+                .filter(|c| !c.is_control())
+                .take(512)
+                .collect();
+            eprintln!("NEXPLAY worker {msg}");
+            std::process::exit(3);
+        }
+        return;
+    }
     let mut args = std::env::args().skip(1);
     let height = std::env::var("NEXPLAY_HEIGHT").map_or(H, |v| v.parse().unwrap());
     let mode = args.next();

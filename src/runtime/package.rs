@@ -56,7 +56,7 @@ struct Scene {
 pub struct Package {
     pub title: String,
     pub materials: Vec<[f32; 3]>,
-    pub module: wasmtime::Module,
+    pub worker: super::worker::Worker,
 }
 pub fn digest(data: &[u8]) -> String {
     format!("{:x}", Sha256::digest(data))
@@ -139,8 +139,11 @@ pub fn load(
     );
     Ok(Package {
         title: m.title,
+        worker: super::worker::Worker::compile(
+            std::mem::take(&mut data[0]),
+            scene.materials.len(),
+        )?,
         materials: scene.materials,
-        module: super::guest::compile(&data[0])?,
     })
 }
 pub fn valid_hash(s: &str) -> bool {

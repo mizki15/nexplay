@@ -1,5 +1,5 @@
 use anyhow::{ensure, Context, Result};
-use nexplay::protocol::{input, World, MAX_BYTES};
+use nexplay::protocol::{input, MAX_BYTES};
 use wasmparser::{Parser, Payload};
 use wasmtime::*;
 const FUEL: u64 = 2_000_000;
@@ -64,9 +64,7 @@ pub struct Guest {
     input: Getter,
     output: Getter,
     len: Getter,
-    pub world: World,
     buffer: Vec<u8>,
-    materials: usize,
 }
 fn bounds(a: usize, b: usize, n: usize, size: usize) -> Result<()> {
     ensure!(
@@ -83,7 +81,7 @@ fn bounds(a: usize, b: usize, n: usize, size: usize) -> Result<()> {
     Ok(())
 }
 impl Guest {
-    pub fn new(p: &super::package::Package) -> Result<Self> {
+    pub fn new(module: &Module) -> Result<Self> {
         let limits = StoreLimitsBuilder::new()
             .memory_size(64 << 20)
             .memories(1)
@@ -91,10 +89,10 @@ impl Guest {
             .tables(1)
             .table_elements(65536)
             .build();
-        let mut store = Store::new(p.module.engine(), limits);
+        let mut store = Store::new(module.engine(), limits);
         store.limiter(|s| s);
         store.set_fuel(FUEL)?;
-        let i = Instance::new(&mut store, &p.module, &[])?;
+        let i = Instance::new(&mut store, module, &[])?;
         let memory = i.get_memory(&mut store, "memory").context("memory")?;
         let abi = i.get_typed_func::<(), u32>(&mut store, "abi_version")?;
         ensure!(abi.call(&mut store, ())? == 1, "wrong ABI version");
@@ -107,9 +105,7 @@ impl Guest {
             output: i.get_typed_func(&mut store, "output_ptr")?,
             len: i.get_typed_func(&mut store, "output_len")?,
             store,
-            world: World::default(),
             buffer: vec![],
-            materials: p.materials.len(),
         })
     }
     fn pointers(&mut self) -> Result<(usize, usize)> {
@@ -132,9 +128,6 @@ impl Guest {
         bounds(a, b, n, self.memory.data_size(&self.store))?;
         self.buffer.resize(n, 0);
         self.memory.read(&self.store, b, &mut self.buffer)?;
-        self.world
-            .apply(&self.buffer, self.materials)
-            .map_err(anyhow::Error::msg)?;
         Ok(&self.buffer)
     }
 }
@@ -155,15 +148,9 @@ mod tests {
             b"\x04\0\x41\x20\x0b\x04\0\x41\x08\x0b\x08\0\x03\x40\x0c\0\x0b\0\x0b",
         ]
         .concat();
-        let mut g = Guest::new(&super::super::package::Package {
-            title: String::new(),
-            materials: vec![],
-            module: compile(&wasm).unwrap(),
-        })
-        .unwrap();
+        let mut g = Guest::new(&compile(&wasm).unwrap()).unwrap();
         let error = g.step(0, 0).unwrap_err();
         assert_eq!(error.downcast_ref::<Trap>(), Some(&Trap::OutOfFuel));
-        assert_eq!(g.world.instances().len(), 0);
     }
     #[test]
     fn ranges() {
