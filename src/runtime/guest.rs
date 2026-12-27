@@ -142,6 +142,30 @@ impl Guest {
 mod tests {
     use super::*;
     #[test]
+    fn fuel_interrupts_non_returning_tick() {
+        // Small wasm32 fixture with a bounded memory and a tick containing loop { br 0 }.
+        let wasm = [
+            b"\0asm\x01\0\0\0".as_slice(),
+            b"\x01\x10\x03\x60\0\x01\x7f\x60\x02\x7f\x7f\x01\x7f\x60\x01\x7f\x01\x7f",
+            b"\x03\x07\x06\0\x01\0\0\0\x02",
+            b"\x05\x04\x01\x01\x01\x01",
+            b"\x07\x4c\x07\x06memory\x02\0\x0babi_version\0\0\x04init\0\x01",
+            b"\x09input_ptr\0\x02\x0aoutput_ptr\0\x03\x0aoutput_len\0\x04\x04tick\0\x05",
+            b"\x0a\x23\x06\x04\0\x41\x01\x0b\x04\0\x41\0\x0b\x04\0\x41\0\x0b",
+            b"\x04\0\x41\x20\x0b\x04\0\x41\x08\x0b\x08\0\x03\x40\x0c\0\x0b\0\x0b",
+        ]
+        .concat();
+        let mut g = Guest::new(&super::super::package::Package {
+            title: String::new(),
+            materials: vec![],
+            module: compile(&wasm).unwrap(),
+        })
+        .unwrap();
+        let error = g.step(0, 0).unwrap_err();
+        assert_eq!(error.downcast_ref::<Trap>(), Some(&Trap::OutOfFuel));
+        assert_eq!(g.world.instances().len(), 0);
+    }
+    #[test]
     fn ranges() {
         assert!(bounds(0, 32, 8, 40).is_ok());
         for (a, b, n) in [
