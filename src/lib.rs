@@ -282,6 +282,12 @@ mod web {
         pub fn alpine(&mut self, mode: u32) {
             self.0.alpine(mode)
         }
+        pub fn player_tick(&mut self, tick: u32) {
+            self.0.player_tick(tick);
+        }
+        pub fn player_state(&self) -> Vec<f32> {
+            self.0.player_state().to_vec()
+        }
         pub fn spawn_player(&mut self, point: u32) {
             self.0.spawn_player(point);
         }

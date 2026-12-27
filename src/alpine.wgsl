@@ -86,6 +86,9 @@ const mist=vec3f(0.88,0.86,0.77);
         let rank=(xy.x*3u+xy.y*5u+(xy.y&1u)*4u)&7u;
         if (rank<(v.mask&7u)) != ((v.mask&16u)!=0u) {discard;}
     }
+    // Clip overhanging boughs at head height, retaining the solid trunk.
+    if cam.motion.x>0. && v.kind==5u && distance(v.pos.xz,cam.actor.xz)<0.82 &&
+       v.pos.y<cam.actor.y+2.12 {discard;}
     let delta=v.pos-cam.eye.xyz;
     let dir=normalize(delta);
     let dist=length(delta);

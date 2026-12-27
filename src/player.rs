@@ -202,6 +202,43 @@ impl Player {
     }
 }
 
+impl crate::Scene {
+    pub fn player_tick(&mut self, tick: u32) {
+        let t = tick % 720;
+        if t.is_multiple_of(240) {
+            self.spawn_player(1 + t / 240);
+        }
+        let keys = match t {
+            0..=29 => 0,
+            30..=109 => 1,
+            110 => 1 | JUMP,
+            111..=209 => 1,
+            240..=299 => 1,
+            300 => 1 | JUMP,
+            301..=379 => 1,
+            380..=409 => 4,
+            410..=479 => 1,
+            480..=529 => 8 | 1024,
+            530..=574 => 1 | 128,
+            575 => 1 | JUMP,
+            576..=679 => 1 | 1024,
+            _ => 0,
+        };
+        self.walk(keys, 1. / 60.);
+    }
+    pub fn player_state(&self) -> [f32; 6] {
+        let p = self.world.as_ref().unwrap().player.as_ref().unwrap();
+        [
+            p.pos.x,
+            p.pos.y,
+            p.pos.z,
+            p.speed_y,
+            u8::from(p.grounded) as f32,
+            p.hits as f32,
+        ]
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -71,6 +71,17 @@ async function main() {
     const {vendor, architecture, description, device, isFallbackAdapter} = adapter.info;
     if (isFallbackAdapter) throw Error("Software adapter");
     viewer.draw(0);
+    if(params.has("playerCheck")){
+      viewer.alpine(4);
+      const states=[];
+      for(let t=0;t<720;t++){
+        viewer.player_tick(t);
+        states.push(Array.from(viewer.player_state()));
+        if([0,105,144,210,298,333,600].includes(t)) await send(t+".bgra",await viewer.capture(t));
+      }
+      await send("run.json",JSON.stringify(states));
+      return;
+    }
     if(params.has("flightCheck")){
       viewer.alpine(4);
       for(const [point,tick] of [[1,0],[2,600],[3,1800]]){
@@ -180,6 +191,7 @@ async function main() {
       canvas.style.width = (canvas.width / devicePixelRatio) + "px";
       if (params.has("lodDisplay")) {
         viewer.alpine(Number(params.get("lodDisplay")));
+        if(params.has("playerRun")) viewer.spawn_player(1);
         status.hidden=true;
       }
       const tracking=params.get("pacing")==="schedule";

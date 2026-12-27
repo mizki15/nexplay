@@ -38,10 +38,12 @@ def activate(pid):
         time.sleep(.1)
 
 
-def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic=False, sweep=None, batches=False, cull=False, alpine=False, lod=None, probe=False, pacing=None, trace=False, control=False, paced=False, flight=False):
+def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic=False, sweep=None, batches=False, cull=False, alpine=False, lod=None, probe=False, pacing=None, trace=False, control=False, paced=False, flight=False, player=False):
     token = secrets.token_hex(20)
     done = threading.Event()
     allowed = {"0.bgra","600.bgra","1800.bgra","run.json","error.txt"}
+    if player and not duration:
+        allowed.update(f"{t}.bgra" for t in (0,105,144,210,298,333,600))
     if sweep is not None and frames == 0:
         allowed.update(f"{n}-{t}.bgra" for n in [1000,4000,10000] for t in [0,600,1800])
 
@@ -91,6 +93,8 @@ def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic
         url = f"http://127.0.0.1:{server.server_port}/?run={token}&frames={frames}&warmup={warmup}&height={height}&duration={duration}&diagnostic={int(diagnostic)}"
         if sweep is not None:
             url += f"&sweep={sweep}"
+        if player:
+            url += "&playerRun=1" if duration else "&playerCheck=1"
         if flight:
             url += "&flightCheck=1"
         if paced:
@@ -120,7 +124,9 @@ def run_browser(chrome, dest, frames, warmup, height=720, duration=0, diagnostic
             cmd[-1:] = ["--start-maximized", "--app=" + url]
         else:
             cmd.insert(1,"--headless=new")
-        if lod is not None and edge:
+        if Path(chrome).name.lower()=="msedge.exe":
+            if lod is None:
+                cmd=[f"--user-data-dir={ROOT / '.tools/edge-check'}" if x.startswith("--user-data-dir=") else x for x in cmd]
             cmd[1:1]=["--disable-first-run-ui","--edge-skip-compat-layer-relaunch","--disable-background-mode"]
         if trace:
             categories="blink.user_timing" if pacing=="schedule" else "devtools.timeline,blink.user_timing,v8,toplevel"

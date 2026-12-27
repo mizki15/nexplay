@@ -179,6 +179,24 @@ fn main() {
         });
         return;
     }
+    if mode.as_deref() == Some("--player-check") {
+        let dir = std::path::PathBuf::from(args.next().unwrap());
+        pollster::block_on(async {
+            let mut scene = Scene::at(&instance(), None, height).await;
+            scene.alpine(4);
+            let mut states = Vec::new();
+            for tick in 0..720 {
+                scene.player_tick(tick);
+                states.push(scene.player_state());
+                if [0, 105, 144, 210, 298, 333, 600].contains(&tick) {
+                    std::fs::write(dir.join(format!("{tick}.bgra")), scene.capture(tick).await)
+                        .unwrap();
+                }
+            }
+            std::fs::write(dir.join("run.json"), serde_json::to_vec(&states).unwrap()).unwrap();
+        });
+        return;
+    }
     if mode.as_deref() == Some("--flight-check") {
         let dir = std::path::PathBuf::from(args.next().unwrap());
         pollster::block_on(async {
