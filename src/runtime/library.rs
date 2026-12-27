@@ -75,7 +75,9 @@ impl Entry {
     }
     fn commit(&mut self, next: State) -> Result<()> {
         trust::active(&self.b.der)?;
-        delivery::put(&self.path, &serde_json::to_vec(&next)?)?;
+        let bytes = serde_json::to_vec(&next)?;
+        ensure!(bytes.len() <= 16384, "release journal too large");
+        delivery::put(&self.path, &bytes)?;
         self.state = Some(next);
         Ok(())
     }
@@ -87,6 +89,7 @@ impl Entry {
             self.b.ca.as_deref(),
             |raw, sig| {
                 let m: Manifest = serde_json::from_slice(raw)?;
+                ensure!(m.game_version.to_string().len() <= 96, "version too long");
                 let hash = digest(raw);
                 if let Some(old) = &self.state {
                     ensure!(old.current.game == m.game_id, "unexpected game id");

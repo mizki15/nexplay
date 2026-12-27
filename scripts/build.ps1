@@ -11,3 +11,8 @@ cargo build --locked --release --lib --target wasm32-unknown-unknown
 if ($LASTEXITCODE) { throw "Wasm build failed" }
 wasm-bindgen --target web --out-dir web/pkg target/wasm32-unknown-unknown/release/nexplay.wasm
 if ($LASTEXITCODE) { throw "Web binding failed" }
+if (Get-Command dotnet -ErrorAction SilentlyContinue) {
+    if (dotnet --list-sdks | Select-String '^10\.') {
+        & "$PSScriptRoot/build-launcher.ps1"
+    } else { Write-Warning 'Install .NET 10 SDK to build the Windows launcher.' }
+} else { Write-Warning 'Install .NET 10 SDK to build the Windows launcher.' }

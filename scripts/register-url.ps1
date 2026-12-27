@@ -24,6 +24,13 @@ if ($Uninstall) {
 $source = Join-Path $PSScriptRoot '..\target\release\nexplay.exe'
 if (!(Test-Path -LiteralPath $source -PathType Leaf)) { throw 'Build the release binary first.' }
 New-Item -ItemType Directory -Path $homeDir -Force | Out-Null
+$launcherFiles = @('Nexplay.Launcher.exe', 'Nexplay.Launcher.dll', 'Nexplay.Launcher.deps.json', 'Nexplay.Launcher.runtimeconfig.json')
+$releaseDir = Split-Path -Parent $source
+if (Test-Path -LiteralPath (Join-Path $releaseDir $launcherFiles[0])) {
+    foreach ($file in $launcherFiles) {
+        Copy-Item -LiteralPath (Join-Path $releaseDir $file) -Destination $homeDir -Force
+    }
+}
 Copy-Item -LiteralPath $source -Destination $exe -Force
 if ((Get-FileHash -LiteralPath $source).Hash -ne (Get-FileHash -LiteralPath $exe).Hash) {
     throw 'Installed binary mismatch.'
