@@ -197,7 +197,7 @@ fn main() {
     let mode = args.next();
     let runtime = if matches!(
         mode.as_deref(),
-        Some("pack" | "validate" | "run" | "keys" | "sandbox-check")
+        Some("pack" | "validate" | "run" | "open" | "keys" | "sandbox-check")
     ) {
         match runtime::cli(&std::env::args().skip(1).collect::<Vec<_>>(), height) {
             Ok(None) => return,

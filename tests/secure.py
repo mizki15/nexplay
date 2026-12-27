@@ -73,7 +73,7 @@ class SecureTest(unittest.TestCase):
     def check(self, args=None, error=None):
         proc = subprocess.run([EXE, "run", *(args or self.online), "--ticks", "2000"],
                               env=dict(os.environ, NEXPLAY_CACHE=str(self.work / "cache")),
-                              timeout=35, cwd=self.work, capture_output=True, text=True)
+                              timeout=35, cwd=self.work, capture_output=True, encoding="utf-8")
         self.assertEqual(proc.returncode, 2 if error else 0, (proc.stdout, proc.stderr))
         if error:
             self.assertIn(error, proc.stderr)
@@ -82,7 +82,7 @@ class SecureTest(unittest.TestCase):
             self.assertIn("output_sha256=" + EXPECTED, proc.stdout)
 
     def management(self, *args, error=None):
-        p = subprocess.run([EXE, *args], cwd=self.work, text=True, timeout=25,
+        p = subprocess.run([EXE, *args], cwd=self.work, encoding="utf-8", timeout=25,
                            env=dict(os.environ, LOCALAPPDATA=str(self.work / "account"),
                                     NEXPLAY_CACHE=str(self.work / "cache")),
                            capture_output=True)
@@ -103,12 +103,22 @@ class SecureTest(unittest.TestCase):
         self.management("keys", "revoke", key.upper())
         self.assertIn("status=revoked", self.management("keys", "list"))
         self.requests.clear()
+        self.management("open", link, error="revoked")
         self.management("run", "--cached", sha256(self.manifest.read_bytes()).hexdigest(),
                         "--dev", "--ticks", "1", error="requires --key")
         for args in [add, launch, ["run", *self.online, "--ticks", "1"],
                      ["run", "--cached", sha256(self.manifest.read_bytes()).hexdigest(),
                       "--key", "pub.der", "--ticks", "1"]]:
             self.management(*args, error="revoked")
+        self.assertEqual(self.requests, [])
+
+    def test_bad_links(self):
+        url = "nexplay://launch/" + "a" * 64
+        for value in [url + "?dev", url + "#frag", url + "/../", url + "%20",
+                      url + '" --dev', "nexplay://launch/https://example.org", self.url]:
+            self.management("open", value, error="invalid")
+        self.management("open", url, "--dev", error="exactly one")
+        self.management("open", url, error="unregistered")
         self.assertEqual(self.requests, [])
 
     def test_tls(self):
@@ -153,7 +163,7 @@ class SecureTest(unittest.TestCase):
             with subprocess.Popen([EXE, "run", *self.online, "--ticks", "1000000"],
                                   env=dict(os.environ, NEXPLAY_CACHE=str(self.work / "cache")),
                                   cwd=self.work, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                  text=True) as host:
+                                  encoding="utf-8") as host:
                 try:
                     self.assertIn("manifest_sha256=", host.stdout.readline())
                     line = host.stdout.readline()

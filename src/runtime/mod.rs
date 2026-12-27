@@ -39,6 +39,13 @@ impl Session {
 pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
     let args = args.iter().map(String::as_str).collect::<Vec<_>>();
     let (package, opts, trust) = match args.as_slice() {
+        ["open", link] => {
+            let id = link
+                .strip_prefix("nexplay://launch/")
+                .context("invalid NEXPLAY link")?;
+            (trust::launch(id)?, &[][..], "signed")
+        }
+        ["open", ..] => anyhow::bail!("expected exactly one NEXPLAY link"),
         ["keys", rest @ ..] => {
             trust::manage(rest)?;
             return Ok(None);

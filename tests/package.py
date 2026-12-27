@@ -27,7 +27,7 @@ class PackageTest(unittest.TestCase):
         self.raw = self.path.read_bytes()
 
     def cli(self, *args, fail=False):
-        p = subprocess.run([EXE, *args], capture_output=True, text=True, timeout=15,
+        p = subprocess.run([EXE, *args], capture_output=True, encoding="utf-8", timeout=15,
                            env=dict(os.environ, NEXPLAY_CACHE=str(self.cache)))
         self.assertEqual(p.returncode, 2 if fail else 0, (p.stdout, p.stderr))
         if not fail and "--ticks" in args:
