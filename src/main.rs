@@ -90,6 +90,27 @@ fn main() {
     let mut args = std::env::args().skip(1);
     let height = std::env::var("NEXPLAY_HEIGHT").map_or(H, |v| v.parse().unwrap());
     let mode = args.next();
+    if mode.as_deref() == Some("--alpine-images") {
+        let dir = std::path::PathBuf::from(args.next().unwrap());
+        std::fs::create_dir_all(&dir).unwrap();
+        pollster::block_on(async {
+            let mut scene = Scene::at(&instance(), None, height).await;
+            for m in 0..3 {
+                scene.alpine(m);
+                for t in [0, 300, 600, 900, 1200, 1500, 1800, 1999] {
+                    let pixels = scene.capture(t).await;
+                    std::fs::write(dir.join(format!("{m}-{t}.bgra")), pixels).unwrap();
+                    let ids = scene.tree_ids().await;
+                    std::fs::write(
+                        dir.join(format!("{m}-{t}.json")),
+                        serde_json::to_string(&ids).unwrap(),
+                    )
+                    .unwrap();
+                }
+            }
+        });
+        return;
+    }
     if mode.as_deref() == Some("--cull") {
         let dir = std::path::PathBuf::from(args.next().unwrap());
         let frames = args.next().unwrap().parse().unwrap();

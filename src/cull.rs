@@ -160,6 +160,7 @@ impl Culling {
 
 impl Scene {
     pub fn visibility(&mut self, total: u32, percent: u32, mode: Path) {
+        self.world = None;
         self.culling = Some(Culling::new(self, total, percent, mode));
     }
 

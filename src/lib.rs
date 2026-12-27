@@ -1,3 +1,5 @@
+mod alpine;
+mod alpine_mesh;
 mod bench;
 mod cull;
 use cull::Culling;
@@ -34,6 +36,7 @@ const INDICES: [u16; 36] = [
 ];
 
 pub struct Scene {
+    world: Option<alpine::Alpine>,
     culling: Option<Culling>,
     load: Workload,
     display: Option<display::Display>,
@@ -129,6 +132,7 @@ impl Scene {
         let depth = texture(&device, size, DEPTH, TextureUsages::RENDER_ATTACHMENT)
             .create_view(&Default::default());
         Self {
+            world: None,
             culling: None,
             load: Workload::new(100, 100),
             display: surface.map(|_| display::Display::new(&device, size)),
@@ -145,6 +149,7 @@ impl Scene {
     }
 
     pub fn configure_draws(&mut self, objects: u32, draws: u32) {
+        self.world = None;
         self.culling = None;
         self.load = Workload::new(objects, draws);
     }
@@ -158,6 +163,9 @@ impl Scene {
         query: Option<&QuerySet>,
         compute_query: Option<&QuerySet>,
     ) -> (CommandEncoder, f64) {
+        if let Some(w) = &self.world {
+            return (w.encode(self, tick, view, query, compute_query), 0.);
+        }
         let angle = 0.62 + (tick % 3600) as f32 * std::f32::consts::TAU / 3600.;
         let eye = Vec3::new(14. * angle.sin(), 11., 14. * angle.cos());
         let vp = Mat4::perspective_rh(45f32.to_radians(), W as f32 / H as f32, 0.1, 60.)
