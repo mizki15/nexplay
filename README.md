@@ -34,6 +34,41 @@ $env:NEXPLAY_HEIGHT = "1080"  # 720 / 1080 / 2160
 
 `--full-size` は枠なしの等倍ウィンドウです。画面に収まる解像度を選び、Escで閉じます。省略すると1280 × 720に縮小して表示します。ブラウザでは画面サイズに応じて拡大縮小されます。
 
+## ChromeとEdgeの実行待ちを比較する
+
+```powershell
+python scripts/schedule.py --seconds 60
+python scripts/schedule.py --seconds 60 --paced --browsers edge chrome
+```
+
+Windows x64と64ビットPythonを使います。各ブラウザを専用プロファイルで起動し、描画コールバック間隔が50 msを超えるとUser Timingにマークを記録します。同時に、Windowsのスレッド状態を約30 msごとに取得し、測定用ブラウザの子プロセス分だけを保存します。計測中はメイン画面を別のアプリに切り替えないでください。
+
+`results/schedule-日時/ブラウザ-高さ-試行/schedule.json` に集計値が残ります。ブラウザのトレースのPID・TIDとWindowsのスレッド名を使って描画スレッドとGPUプロセスのCrGpuMainを識別します。停止の両端10 msを除いて集計したサンプルの状態は、1が実行可能、2が実行中、5が待機です。`states` のスラッシュ以降はWindowsの待機理由コードです。`gpu_cpu_ms` はGPUプロセスの対象スレッドが使ったCPU時間です。
+
+### Windows での比較結果
+
+Chrome 159、Edge 159、RTX 3060 Ti、各方式60秒、各1試行。画面は1920×1080、約165 Hzです。4Kは3840×2160から縮小表示しました。表の数値は標準 / 負荷軽減の順です。
+
+| 環境 | FPS | p99 ms | 最大 ms | 500 ms超 | 1秒超 |
+|---|---:|---:|---:|---:|---:|
+| Chrome 1080p | 152.74 / 81.04 | 6.3 / 13.0 | 1200 / 446 | 4 / 0 | 2 / 0 |
+| Edge 1080p | 155.71 / 79.09 | 6.3 / 13.1 | 1190 / 1223 | 3 / 2 | 2 / 2 |
+| Chrome 4K | 156.76 / 79.63 | 6.3 / 12.3 | 1211 / 1010 | 3 / 2 | 2 / 1 |
+| Edge 4K | 151.44 / 76.85 | 6.3 / 12.4 | 1059 / 967 | 4 / 4 | 2 / 0 |
+
+4Kの500 ms以上の13区間すべてで描画スレッドは待機していました。12区間ではCrGpuMainが全サンプルでReadyのまま、サンプル間の切り替え回数とCPU時間の増分が0でした。残りのEdge負荷軽減の862 msの区間ではCrGpuMainは待機し、同じGPUプロセスのVizCompositorThreadが26サンプルすべてでReadyでした。実行可能なスレッドにCPUが割り当てられず、ブラウザ側の処理が待たされた可能性が高いと考えられます。OSが割り当てなかった理由や正確な依存関係は特定できていません。1080pでは一部の試行でスレッド名を取得できず、同じ原因と断定できません。
+
+負荷軽減（`&paced=1`）は描画要求間隔を10 ms以上とし、165 Hzではおおむね2更新で1回送信します。500 ms超は合計14回から8回になりましたが、平均FPSの低下が大きく、全条件で改善したわけではないため任意設定です。`python scripts/schedule_report.py <標準の測定フォルダー> <負荷軽減の測定フォルダー>` で最初のフォルダーに比較レポートを生成します。
+
+### ETWで追試する場合
+
+今回の端末ではWPRのCPU記録が0xc5585011、スレッド専用記録が0x80070005で拒否されました。以下は再計測用で、今回の観測値はOSの定期サンプルです。WPRプロファイルの読み込み、抽出プログラムのコンパイル、合成データでの区間集計を確認しました。実ETLでの検証は未完了です。
+
+1. 管理者PowerShellで `./scripts/record-scheduler.ps1 -Seconds 90` を開始します。システム全体の [CSwitch](https://learn.microsoft.com/en-us/windows/win32/etw/cswitch) と [ReadyThread](https://learn.microsoft.com/en-us/windows/win32/etw/readythread) を取得します。生のETLはローカルで管理してください。
+2. 記録が始まったら通常権限の別のターミナルで `python scripts/schedule.py --seconds 60 --heights 2160 --browsers chrome` を実行します。他の条件は別の記録で実行します。
+3. MinGWで `gcc -municode -Wall -Werror scripts/etl_threads.c -ladvapi32 -o target/etl_threads.exe` を実行します。
+4. `python scripts/etl_waits.py <ETLのパス> <schedule.jsonのあるディレクトリ>` で同じ試行の500 ms以上の区間を集計します。QPC基準の時刻を使い、切り替えイベントが対象区間を挟まない場合はエラーにします。待機から実行可能になるまでと、実行可能になってからCPU上で実行されるまでを分けて確認します。
+
 ## Chromeの長い停止を調べる
 
 Alpine Run のカリング＋ヒステリシス＋フェード（方式4）を使います。従来版ではウィンドウのメインスレッドがWasmとWebGPUを呼び出します。[Worker版](http://127.0.0.1:8000/?height=1080&alpine=4&pacing=worker)は表示用キャンバスをOffscreenCanvasとして専用Workerに移し、描画スケジュール、シミュレーション、コマンド送信をWorkerで完結させます。通常の描画も残し、URLの `pacing=worker` で切り替えられるようにしました。
