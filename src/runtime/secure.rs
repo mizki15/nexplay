@@ -5,19 +5,23 @@ use reqwest::{blocking::Client, redirect::Policy, Certificate, StatusCode, Url};
 use ring::signature::{UnparsedPublicKey, ED25519};
 use std::{io::Read, path::Path, time::Duration};
 
-fn verify(key: &Path, raw: &[u8], sig: &[u8]) -> Result<()> {
+pub fn public_key(der: &[u8]) -> Result<&[u8]> {
     // RFC 8410 SubjectPublicKeyInfo for Ed25519 with absent parameters.
-    let der = read(key, 44)?;
+
     let public = der
         .strip_prefix(b"\x30\x2a\x30\x05\x06\x03\x2b\x65\x70\x03\x21\x00")
         .filter(|k| k.len() == 32)
         .context("expected Ed25519 public key in DER format")?;
-    UnparsedPublicKey::new(&ED25519, public)
+    Ok(public)
+}
+fn verify(der: &[u8], raw: &[u8], sig: &[u8]) -> Result<()> {
+    super::trust::active(der)?;
+    UnparsedPublicKey::new(&ED25519, public_key(der)?)
         .verify(raw, sig)
         .map_err(|_| anyhow::anyhow!("invalid manifest signature"))
 }
 
-fn endpoint(value: &str) -> Result<Url> {
+pub fn endpoint(value: &str) -> Result<Url> {
     let url = Url::parse(value)?;
     ensure!(
         url.scheme() == "https"
@@ -33,6 +37,12 @@ fn endpoint(value: &str) -> Result<Url> {
 }
 
 pub fn online(url: &str, key: &Path, ca: Option<&Path>) -> Result<Package> {
+    let der = read(key, 44)?;
+    let pem = ca.map(|p| read(p, 65536)).transpose()?;
+    download(url, &der, pem.as_deref())
+}
+pub fn download(url: &str, key: &[u8], ca: Option<&[u8]>) -> Result<Package> {
+    super::trust::active(key)?;
     let url = endpoint(url)?;
     let mut builder = Client::builder()
         .https_only(true)
@@ -41,7 +51,7 @@ pub fn online(url: &str, key: &Path, ca: Option<&Path>) -> Result<Package> {
         .connect_timeout(Duration::from_secs(5))
         .timeout(Duration::from_secs(20));
     if let Some(path) = ca {
-        let cert = Certificate::from_pem(&read(path, 64 * 1024)?)?;
+        let cert = Certificate::from_pem(path)?;
         builder = builder
             .tls_built_in_root_certs(false)
             .add_root_certificate(cert);
@@ -75,7 +85,9 @@ pub fn online(url: &str, key: &Path, ca: Option<&Path>) -> Result<Package> {
     super::delivery::cache(&raw, Some(&sig), get)
 }
 pub fn cached(hash: &str, key: &Path) -> Result<Package> {
-    super::delivery::restore(hash, |raw, path| verify(key, raw, &read(path, 64)?))
+    let der = read(key, 44)?;
+    super::trust::active(&der)?;
+    super::delivery::restore(hash, |raw, path| verify(&der, raw, &read(path, 64)?))
 }
 
 #[cfg(test)]

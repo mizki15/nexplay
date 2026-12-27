@@ -158,7 +158,10 @@ pub(super) fn cache(
     Ok(p)
 }
 pub fn offline(hash: &str) -> Result<Package> {
-    restore(hash, |_, _| Ok(()))
+    restore(hash, |_, signature| {
+        ensure!(!signature.try_exists()?, "signed cache requires --key");
+        Ok(())
+    })
 }
 pub(super) fn restore(
     hash: &str,

@@ -5,6 +5,7 @@ mod guest;
 mod package;
 mod probe;
 mod secure;
+mod trust;
 mod worker;
 use anyhow::{ensure, Context, Result};
 use sha2::{Digest, Sha256};
@@ -38,6 +39,11 @@ impl Session {
 pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
     let args = args.iter().map(String::as_str).collect::<Vec<_>>();
     let (package, opts, trust) = match args.as_slice() {
+        ["keys", rest @ ..] => {
+            trust::manage(rest)?;
+            return Ok(None);
+        }
+        ["run", "--registered", id, opts @ ..] => (trust::launch(id)?, opts, "signed"),
         ["sandbox-check"] => {
             probe::check()?;
             return Ok(None);

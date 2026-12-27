@@ -81,6 +81,36 @@ class SecureTest(unittest.TestCase):
         else:
             self.assertIn("output_sha256=" + EXPECTED, proc.stdout)
 
+    def management(self, *args, error=None):
+        p = subprocess.run([EXE, *args], cwd=self.work, text=True, timeout=25,
+                           env=dict(os.environ, LOCALAPPDATA=str(self.work / "account"),
+                                    NEXPLAY_CACHE=str(self.work / "cache")),
+                           capture_output=True)
+        self.assertEqual(p.returncode, 2 if error else 0, (p.stdout, p.stderr))
+        if error:
+            self.assertIn(error, p.stderr)
+        return p.stdout
+
+    def test_revocation(self):
+        add = ["keys", "add", "pub.der", self.url, "--ca", "ca.pem"]
+        result = self.management(*add)
+        key = sha256((self.work / "pub.der").read_bytes()).hexdigest()
+        self.assertIn(key, result)
+        self.assertEqual(self.management("keys", "list"), result)
+        link = result.strip().splitlines()[-1]
+        launch = ["run", "--registered", link.split("/")[-1], "--ticks", "2000"]
+        self.assertIn(EXPECTED, self.management(*launch))
+        self.management("keys", "revoke", key.upper())
+        self.assertIn("status=revoked", self.management("keys", "list"))
+        self.requests.clear()
+        self.management("run", "--cached", sha256(self.manifest.read_bytes()).hexdigest(),
+                        "--dev", "--ticks", "1", error="requires --key")
+        for args in [add, launch, ["run", *self.online, "--ticks", "1"],
+                     ["run", "--cached", sha256(self.manifest.read_bytes()).hexdigest(),
+                      "--key", "pub.der", "--ticks", "1"]]:
+            self.management(*args, error="revoked")
+        self.assertEqual(self.requests, [])
+
     def test_tls(self):
         self.check(self.online[:-2], "HTTPS GET")
         self.check(["--url", self.url.replace("127.0.0.1", "localhost"), *self.online[2:]], "HTTPS GET")
