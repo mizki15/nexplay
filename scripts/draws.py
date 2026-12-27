@@ -6,13 +6,13 @@ import hashlib
 import json
 import math
 import os
-from pathlib import Path
 from statistics import mean, median
 import subprocess
 
 from browser import ROOT, run_browser
 from compare import output, save
 from quality import check
+from draw_report import render
 
 COUNTS = (1000, 4000, 10000)
 CASES = {(n,d) for n in COUNTS for d in (1,n)} | {(10000,d) for d in (100,1000,4000)}
@@ -41,7 +41,7 @@ def metrics(t, frames, height):
                             or any(x is None or not math.isfinite(x) or x<0 for x in gpu)):
         raise ValueError("Invalid GPU samples")
     return dict(fps=1000*frames/t["elapsed_ms"],issue_ms=mean(t["issue_ms"]),
-                encode_ms=mean(encode),submit_ms=mean(submit),wait_ms=mean(wait),
+                encode_ms=mean(encode),submit_ms=mean(submit),wait_ms=mean(wait),max_wait_ms=max(wait),
                 gpu_ms=mean(gpu) if gpu and any(gpu) else None)
 
 
@@ -77,6 +77,8 @@ def aggregate(base, rounds):
             for field in fields:
                 values = [r[key][field] for r in records]
                 stats[field] = median(values) if None not in values else None
+                if field=="max_wait_ms":
+                    stats[field]=max(values)
                 if field=="fps":
                     stats.update(min_fps=min(values),max_fps=max(values))
             result[mode][key] = stats
@@ -114,7 +116,8 @@ def main():
             values = extract(dest,i,frames,args.height)
             print({k:round(v["fps"]) for k,v in values.items()},flush=True)
     aggregate(base,rounds)
-    print(base/"summary.json")
+    render(base)
+    print(base/"report.html")
 
 
 if __name__ == "__main__":
