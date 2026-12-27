@@ -180,3 +180,21 @@ impl Mesh {
         m
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn ranges_and_cull_bounds() {
+        let mesh = Mesh::build();
+        assert_eq!(mesh.trees.len(), COUNT as usize);
+        assert_eq!(
+            mesh.ranges.each_ref().map(|r| r.len() / 3),
+            [271804, 2336, 980, 300]
+        );
+        for &i in &mesh.indices[mesh.ranges[1].start as usize..] {
+            let [x, y, z, ..] = mesh.vertices[i as usize];
+            assert!(x.abs() <= 1.75 && z.abs() <= 1.75 && (0.0..=8.4).contains(&y));
+        }
+    }
+}
