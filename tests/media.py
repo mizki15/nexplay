@@ -1,5 +1,6 @@
 """Real launcher -> HTTPS -> AppContainer -> DX12. Requires an interactive desktop."""
 import json
+from hashlib import sha256
 from pathlib import Path
 import ssl
 import subprocess
@@ -11,10 +12,43 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from examples.media.demo import serve, Handler
+from examples.media.demo import serve, Handler, HOST
 
 
 class MediaTest(unittest.TestCase):
+    def test_signed_invalid_media(self):
+        class Quiet(Handler):
+            def log_message(self, *args):
+                pass
+
+        with serve(Quiet) as d:
+            d.cli("library", "update", d.id)
+            source = d.work / "2"
+            for name, reason in [("texture.png", "texture.png"), ("model.obj", "model.obj"),
+                                 ("sound.wav", "canonical WAV")]:
+                with self.subTest(asset=name):
+                    data = (source/name).read_bytes()
+                    raw = (source/"manifest.json").read_bytes()
+                    bad = b"invalid"
+                    (source/name).write_bytes(bad)
+                    manifest = json.loads(raw)
+                    asset = next(a for a in manifest["files"] if a["path"] == name)
+                    asset.update(size_bytes=len(bad), sha256=sha256(bad).hexdigest())
+                    asset.pop("chunks", None)
+                    (source/"manifest.json").write_text(json.dumps(manifest))
+                    subprocess.run(["openssl", "pkeyutl", "-sign", "-rawin", "-inkey",
+                                    d.work/"sign.key", "-in", source/"manifest.json",
+                                    "-out", source/"manifest.sig"], check=True)
+                    d.deploy(2)
+                    proc = subprocess.run([HOST, "library", "update", d.id], env=d.env,
+                                          capture_output=True, encoding="utf8", timeout=20)
+                    self.assertEqual(proc.returncode, 2)
+                    self.assertIn(reason, proc.stderr)
+                    self.assertEqual(json.loads(d.cli("library","list"))[0]["version"], "1.0.0")
+                    (source/name).write_bytes(data)
+                    (source/"manifest.json").write_bytes(raw)
+            self.assertIn("entities=1", d.cli("run","--installed",d.id,"--ticks","1"))
+
     def test_distribution(self):
         requests = []
 
