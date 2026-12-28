@@ -8,6 +8,8 @@ NEXPLAYは、外部のWebAssemblyパッケージを読み込み、ホスト側�
 
 [GPU 転送量と VRAM の設定](sdk/STREAMING.md#gpu-転送と解放)、[12モデルの一斉表示・切り替え時の比較](benchmarks/GPU.md)、[適応型と固定転送の比較](benchmarks/ADAPTIVE.md) を公開しています。
 
+[CPU と GPU の描画・転送時間を使った制御の検証](benchmarks/FEEDBACK.md) では、表示間隔を使う従来方式と比較しています。
+
 ## SDK と配信サーバー
 
 [開発者ガイド](sdk/README.md) では、Rust SDK の使い方、OBJ・PNG・WAV の対応形式、署名済みパッケージの配信手順を説明しています。ビルド後に `python examples/media/demo.py` を実行すると、一時的なローカル HTTPS サーバーと専用ライブラリで初回取得と差分更新を試せます。
