@@ -61,6 +61,23 @@ class StreamTest(unittest.TestCase):
         self.cli("build","audio","--out","undeclared")
         self.cli("run","--manifest","undeclared/manifest.json","--dev","--ticks","2",fails=True)
 
+    def test_gpu_budget(self):
+        src = self.work / "assets"
+        generate(src, 1024)
+        self.cli("build", ROOT / "examples/stream", "--assets", src, "--out", "dist")
+        self.env.update(NEXPLAY_EAGER="0", NEXPLAY_UPLOAD_KIB="512",
+                        NEXPLAY_HEIGHT="720", NEXPLAY_PROFILE_MS="0")
+        for mib, mask, rejected in [(9, (1 << 7) | (1 << 8), 10), (1, 0, 12)]:
+            self.env["NEXPLAY_VRAM_MIB"] = str(mib)
+            path = self.work / f"gpu-{mib}.json"
+            self.cli("run", "--manifest", "dist/manifest.json", "--dev", "--profile", path)
+            samples = json.loads(path.read_text())["stream"]
+            self.assertEqual(samples[-1][2:], [mask, rejected, 16380])
+            self.assertLessEqual(max(s[0] for s in samples), 512 << 10)
+            self.assertLessEqual(max(s[1] for s in samples), mib << 20)
+            self.assertEqual(sum(s[0] for s in samples), mask.bit_count() * ((4 << 20) + 12*32))
+            self.assertTrue(all(s[2] & ~mask == 0 for s in samples))
+
     def test_stream_cache(self):
         certificates(self.work)
         src=self.work/"source"

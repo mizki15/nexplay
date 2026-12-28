@@ -114,3 +114,49 @@ fn lod_transitions() {
         }
     });
 }
+
+#[test]
+#[ignore = "requires a DX12 adapter"]
+fn sliced_mesh_matches_immediate_after_release() {
+    pollster::block_on(async {
+        let mut scene = Scene::new(&instance(), None).await;
+        let mut world = nexplay::protocol::World::default();
+        world.mesh_mask = 1 << 2;
+        let one = 1f32.to_bits();
+        let spawn = [
+            1u32, 0, 1, 1, 2, 0, 0, 0, 0, one, one, one, 0, 0, 0, one, 1, 0,
+        ];
+        world.apply(bytemuck::cast_slice(&spawn), 1).unwrap();
+        let model = nexplay::TexturedMesh {
+            vertices: vec![
+                [-2., -2., 0., 1., 0., 0., 0., 0.],
+                [2., -2., 0., 1., 1., 0., 0., 0.],
+                [0., 2., 0., 1., 0.5, 1., 0., 0.],
+            ],
+            width: 13,
+            height: 11,
+            rgba: (0..143u8).flat_map(|x| [x, 255 - x, 60, 255]).collect(),
+        };
+        let refresh = |scene: &mut Scene| scene.package_frame(&world, &[[1.; 3]], None);
+        scene.upload_mesh(2, &model);
+        refresh(&mut scene);
+        let reference = scene.capture(0).await;
+        scene.release_mesh(2);
+        refresh(&mut scene);
+        let placeholder = scene.capture(0).await;
+        assert!(reference != placeholder);
+        let mut pending = scene.begin_upload(model);
+        loop {
+            let (n, done) = scene.step_upload(&mut pending, 64);
+            assert!((1..=64).contains(&n));
+            if done {
+                break;
+            }
+            refresh(&mut scene);
+            assert!(scene.capture(0).await == placeholder);
+        }
+        scene.finish_upload(2, pending);
+        refresh(&mut scene);
+        assert!(scene.capture(0).await == reference);
+    });
+}
