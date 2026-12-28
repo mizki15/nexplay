@@ -1,12 +1,14 @@
 #[cfg(windows)]
 mod container;
 mod delivery;
+mod glb;
 mod guest;
 mod library;
 mod media;
 mod package;
 mod probe;
 mod secure;
+mod stream;
 mod trust;
 mod worker;
 use anyhow::{ensure, Context, Result};
@@ -21,9 +23,47 @@ pub struct Session {
     media: media::Media,
     next: u32,
     credit: f64,
+    loader: stream::Loader,
+    profile: Option<std::path::PathBuf>,
+    start: std::time::Instant,
+    first: Option<f64>,
+    ready: Option<f64>,
+    frames: Vec<f64>,
+    pending_sound: Option<u32>,
 }
 impl Session {
+    pub fn presented(&mut self) -> Result<bool> {
+        let ms = self.start.elapsed().as_secs_f64() * 1000.;
+        self.first.get_or_insert(ms);
+        if self.loader.left == 0 {
+            self.ready.get_or_insert(ms);
+        }
+        if let Some(path) = &self.profile {
+            self.frames.push(ms);
+            if self.ready.is_some_and(|t| ms >= t + 1200.) {
+                let result = serde_json::json!({"first_ms":self.first,"ready_ms":self.ready,"presents_ms":self.frames});
+                use std::io::Write;
+                std::fs::File::create_new(path)?.write_all(result.to_string().as_bytes())?;
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
     pub fn advance(&mut self, dt: f64, keys: u32, scene: &mut nexplay::Scene) -> Result<()> {
+        if self.first.is_some() {
+            if let Some(resource) = self.loader.receive(false)? {
+                match resource {
+                    stream::Resource::Mesh(id, mesh) => scene.upload_mesh(id, &mesh),
+                    stream::Resource::Clip(id, wav) => {
+                        self.media.clips.insert(id, wav);
+                        if self.pending_sound == Some(id) {
+                            self.media.play(id);
+                            self.pending_sound = None;
+                        }
+                    }
+                }
+            }
+        }
         self.credit += dt.min(0.1) * 60.;
         if self.credit < 1. {
             return Ok(());
@@ -33,7 +73,12 @@ impl Session {
                 .step(self.next, keys)
                 .with_context(|| format!("tick {}", self.next))?;
             if self.guest.world.audio_requested {
-                self.media.play();
+                let id = self.guest.world.audio_id;
+                if id > 1 && !self.media.clips.contains_key(&id) {
+                    self.pending_sound = Some(id);
+                } else {
+                    self.media.play(id);
+                }
             }
             self.next = self.next.wrapping_add(1);
             self.credit -= 1.;
@@ -47,6 +92,7 @@ impl Session {
     }
 }
 pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
+    let start = std::time::Instant::now();
     let args = args.iter().map(String::as_str).collect::<Vec<_>>();
     let (package, opts, trust) = match args.as_slice() {
         ["open", link] => {
@@ -75,7 +121,9 @@ pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
             return Ok(None);
         }
         ["validate", path] => {
-            println!("valid {}", package::local(Path::new(path))?.title);
+            let mut p = package::local(Path::new(path))?;
+            p.plan.verify()?;
+            println!("valid {}", p.title);
             return Ok(None);
         }
         ["run", "--url", url, "--key", key, "--ca", ca, opts @ ..] => (
@@ -100,12 +148,18 @@ pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
             "(--dev | --key DER [--ca PEM]) [--ticks N [--capture FILE]]"
         )),
     };
+    let mut profile = None;
     let (ticks, capture) = match opts {
+        ["--profile", path] => {
+            profile = Some(std::path::PathBuf::from(path));
+            (None, None)
+        }
         [] => (None, None),
         ["--ticks", n] => (Some(n.parse::<u32>()?), None),
         ["--ticks", n, "--capture", path] => (Some(n.parse::<u32>()?), Some(path)),
         _ => anyhow::bail!("expected --ticks N [--capture FILE]"),
     };
+    let mut loader = package.plan.start()?;
     let mut guest = package.worker;
     guest.start()?;
     if let Some(n) = ticks {
@@ -124,6 +178,11 @@ pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
         if let Some(path) = capture {
             let mut scene =
                 pollster::block_on(nexplay::Scene::at(&nexplay::instance(), None, height));
+            while let Some(asset) = loader.receive(true)? {
+                if let stream::Resource::Mesh(id, mesh) = asset {
+                    scene.upload_mesh(id, &mesh);
+                }
+            }
             scene.package_frame(
                 &guest.world,
                 &package.materials,
@@ -134,9 +193,19 @@ pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
             std::fs::File::create_new(path)?.write_all(&pixels)?;
             println!("{}", scene.info());
         }
+        while loader.left != 0 {
+            loader.receive(true)?;
+        }
         return Ok(None);
     }
     Ok(Some(Session {
+        loader,
+        profile,
+        start,
+        first: None,
+        ready: None,
+        frames: vec![],
+        pending_sound: None,
         title: format!("[{trust}] {}", package.title),
         materials: package.materials,
         media: package.media,

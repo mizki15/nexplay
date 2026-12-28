@@ -40,6 +40,22 @@ impl Commands {
         row[4..7].copy_from_slice(&pos.map(f32::to_bits));
         row[10..14].copy_from_slice(&rotation.map(f32::to_bits));
     }
+    pub fn sound(&mut self, asset: u32) {
+        self.push(5, asset);
+    }
+    pub fn spawn(
+        &mut self,
+        id: u32,
+        mesh: u32,
+        material: u32,
+        pos: [f32; 3],
+        scale: [f32; 3],
+        rotation: [f32; 4],
+    ) {
+        self.model(id, Some(material), pos, scale, rotation);
+        let start = self.bytes() / 4 - 16;
+        self.0[start + 2] = mesh;
+    }
     pub fn play_sound(&mut self) {
         self.push(5, 1);
     }

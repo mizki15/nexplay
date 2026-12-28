@@ -57,6 +57,9 @@ fn geometry(obj: &[u8]) -> Result<Vec<[f32; 8]>> {
 
 pub fn mesh(obj: &[u8], png: &[u8]) -> Result<TexturedMesh> {
     let vertices = geometry(obj).context("model.obj")?;
+    textured(vertices, png)
+}
+pub(super) fn textured(vertices: Vec<[f32; 8]>, png: &[u8]) -> Result<TexturedMesh> {
     let decoder = png::Decoder::new(Cursor::new(png));
     let mut reader = decoder.read_info().context("texture.png")?;
     let info = reader.info();
@@ -124,6 +127,7 @@ pub fn wav(bytes: Vec<u8>) -> Result<Arc<[u8]>> {
 pub struct Media {
     pub model: Option<TexturedMesh>,
     pub sound: Option<Arc<[u8]>>,
+    pub clips: std::collections::BTreeMap<u32, Arc<[u8]>>,
     playback: Option<std::thread::JoinHandle<()>>,
 }
 impl Media {
@@ -131,11 +135,16 @@ impl Media {
         Self {
             model,
             sound,
+            clips: Default::default(),
             playback: None,
         }
     }
-    pub fn play(&mut self) {
-        let Some(sound) = self.sound.clone() else {
+    pub fn play(&mut self, id: u32) {
+        let Some(sound) = (if id == 1 {
+            self.sound.clone()
+        } else {
+            self.clips.get(&id).cloned()
+        }) else {
             return;
         };
         if self.playback.as_ref().is_some_and(|h| !h.is_finished()) {

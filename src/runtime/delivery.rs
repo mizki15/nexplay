@@ -97,7 +97,7 @@ impl<'a> Origin<'a> {
     }
 }
 
-fn root() -> Result<PathBuf> {
+pub(super) fn root() -> Result<PathBuf> {
     if let Some(path) = std::env::var_os("NEXPLAY_CACHE") {
         return Ok(path.into());
     }
@@ -124,12 +124,15 @@ pub(super) fn put(path: &Path, bytes: &[u8]) -> Result<()> {
 pub fn online(url: &str) -> Result<Package> {
     let origin = Origin::parse(url)?;
     let raw = origin.get("manifest.json", MANIFEST)?;
-    cache(&raw, None, |name, size| origin.get(name, size))
+    let url = url.to_owned();
+    cache(&raw, None, move |name, size| {
+        Origin::parse(&url)?.get(name, size)
+    })
 }
 pub(super) fn cache(
     raw: &[u8],
     sig: Option<&[u8]>,
-    get: impl Fn(&str, usize) -> Result<Vec<u8>>,
+    get: impl Fn(&str, usize) -> Result<Vec<u8>> + Send + 'static,
 ) -> Result<Package> {
     let root = root()?;
     let hash = digest(raw);
@@ -137,7 +140,7 @@ pub(super) fn cache(
     let mut total = 0;
     let mut pending = vec![];
     let mut downloaded = 0;
-    let p = package::load(raw, |name, size, key, chunks| {
+    let mut p = package::load(raw, |name, size, key, chunks| {
         total += 1;
         let path = root.join("objects").join(key);
         if let Ok(data) = read(&path, size) {
@@ -184,6 +187,48 @@ pub(super) fn cache(
     }
     put(&root.join("manifests").join(&hash), raw)?;
     println!("manifest_sha256={hash} cache_hits={hits}/{total} asset_bytes={downloaded}");
+    p.plan.attach(move |a| {
+        let path = root.join("objects").join(&a.sha256);
+        if let Ok(data) = read(&path, a.size_bytes) {
+            if data.len() == a.size_bytes && digest(&data) == a.sha256 {
+                if let Ok(f) = fs::File::options().write(true).open(&path) {
+                    let _ = f.set_modified(std::time::SystemTime::now());
+                }
+                return Ok(data);
+            }
+        }
+        let data = if a.chunks.is_empty() {
+            get(&a.path, a.size_bytes)?
+        } else {
+            let mut full = Vec::with_capacity(a.size_bytes);
+            for hash in &a.chunks {
+                let len = (a.size_bytes - full.len()).min(package::CHUNK);
+                let part = root.join("chunks").join(hash);
+                let data = if let Some(data) = read(&part, len)
+                    .ok()
+                    .filter(|v| v.len() == len && digest(v) == *hash)
+                {
+                    data
+                } else {
+                    let v = get(&format!("chunks/{hash}"), len)?;
+                    ensure!(
+                        v.len() == len && digest(&v) == *hash,
+                        "corrupt streamed chunk"
+                    );
+                    put(&part, &v)?;
+                    v
+                };
+                full.extend(data);
+            }
+            full
+        };
+        ensure!(
+            data.len() == a.size_bytes && digest(&data) == a.sha256,
+            "corrupt asset"
+        );
+        put(&path, &data)?;
+        Ok(data)
+    });
     Ok(p)
 }
 pub fn offline(hash: &str) -> Result<Package> {
@@ -201,9 +246,12 @@ pub(super) fn restore(
     let raw = read(&root.join("manifests").join(hash), MANIFEST)?;
     ensure!(digest(&raw) == hash, "corrupt cached manifest");
     check(&raw, &root.join("signatures").join(hash))?;
-    package::load(&raw, |_, size, key, _| {
+    let mut p = package::load(&raw, |_, size, key, _| {
         read(&root.join("objects").join(key), size)
-    })
+    })?;
+    p.plan
+        .attach(move |a| read(&root.join("objects").join(&a.sha256), a.size_bytes));
+    Ok(p)
 }
 #[cfg(test)]
 mod tests {

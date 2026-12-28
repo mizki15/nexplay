@@ -14,7 +14,7 @@ pub(super) struct Batch {
     data: Vec<[f32; 20]>,
 }
 impl Batch {
-    fn new(d: &Device, q: &Queue, model: Option<&TexturedMesh>) -> Self {
+    fn new(d: &Device, q: &Queue, model: Option<&TexturedMesh>, capacity: usize) -> Self {
         let shader = d.create_shader_module(if model.is_some() {
             include_wgsl!("mesh.wgsl")
         } else {
@@ -23,7 +23,7 @@ impl Batch {
         let pipeline = render_pipeline(d, &shader, "vs");
         let buffer = d.create_buffer(&BufferDescriptor {
             label: Some("NXP instances"),
-            size: protocol::MAX_ENTITIES as u64 * 80,
+            size: capacity as u64 * 80,
             usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -98,31 +98,47 @@ impl Batch {
     }
 }
 impl Scene {
+    pub fn upload_mesh(&mut self, id: u32, model: &TexturedMesh) {
+        self.streamed.insert(
+            id,
+            Batch::new(
+                &self.device,
+                &self.queue,
+                Some(model),
+                protocol::STREAM_ENTITIES,
+            ),
+        );
+    }
     pub fn package_frame(
         &mut self,
         world: &protocol::World,
         palette: &[[f32; 3]],
         model: Option<&TexturedMesh>,
     ) {
-        let p = self
-            .package
-            .get_or_insert_with(|| Batch::new(&self.device, &self.queue, model));
+        let p = self.package.get_or_insert_with(|| {
+            Batch::new(&self.device, &self.queue, model, protocol::MAX_ENTITIES)
+        });
         let view = world.camera.map_or_else(
             || Mat4::look_at_rh(Vec3::new(9., 8., 12.), Vec3::Y, Vec3::Y),
             |pose| pose.inverse(),
         );
         let vp = Mat4::perspective_rh(40f32.to_radians(), 16. / 9., 0.05, 10000.) * view;
+        for batch in self.streamed.values_mut() {
+            batch.data.clear();
+        }
         p.data.clear();
         for e in world.instances() {
             let mut row = [1.; 20];
             row[..16].copy_from_slice(&(vp * e.transform).to_cols_array());
             row[16..19].copy_from_slice(&palette[e.material as usize - 1]);
-            p.data.push(row);
+            self.streamed.get_mut(&e.mesh).unwrap_or(p).data.push(row);
         }
-        p.count = p.data.len() as u32;
-        if p.count > 0 {
-            self.queue
-                .write_buffer(&p.buffer, 0, bytemuck::cast_slice(&p.data));
+        for p in std::iter::once(p).chain(self.streamed.values_mut()) {
+            p.count = p.data.len() as u32;
+            if p.count > 0 {
+                self.queue
+                    .write_buffer(&p.buffer, 0, bytemuck::cast_slice(&p.data));
+            }
         }
     }
 }

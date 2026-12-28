@@ -62,7 +62,7 @@ pub fn download(
             .add_root_certificate(cert);
     }
     let client = builder.build()?;
-    let get = |name: &str, max: usize| -> Result<Vec<u8>> {
+    let get = move |name: &str, max: usize| -> Result<Vec<u8>> {
         let target = url.join(name)?;
         ensure!(target.origin() == url.origin(), "origin mismatch");
         let res = client

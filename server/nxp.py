@@ -13,6 +13,9 @@ import threading
 
 LIMITS = {"game.wasm": 16 << 20, "scene.json": 256 << 10, "model.obj": 8 << 20,
           "texture.png": 8 << 20, "sound.wav": 2 << 20}
+for slot in range(2,18):
+    LIMITS[f"mesh-{slot}.glb"] = 16 << 20
+    LIMITS[f"sound-{slot}.wav"] = 2 << 20
 CHUNK = 256 << 10
 
 
@@ -55,6 +58,8 @@ def snapshot(folder, key):
     verify(key, raw, sig)
     manifest = json.loads(raw, object_pairs_hook=unique)
     files = {"manifest.json": raw, "manifest.sig": sig}
+    if sum(item["size_bytes"] for item in manifest["files"] if not item["startup"]) > 192 << 20:
+        raise ValueError("Stream budget exceeded")
     for asset in manifest["files"]:
         name = asset["path"]
         if name not in LIMITS or name in files:

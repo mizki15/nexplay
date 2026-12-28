@@ -170,7 +170,21 @@ impl ApplicationHandler for App {
                     let tick = self.alpine_start.map_or(self.tick, |start| {
                         (start.elapsed().as_secs_f64() * 60.) as u32
                     });
-                    scene.present(s, tick);
+                    if scene.present(s, tick) {
+                        if let Some(r) = &mut self.runtime {
+                            match r.presented() {
+                                Ok(true) => {
+                                    events.exit();
+                                    return;
+                                }
+                                Ok(false) => {}
+                                Err(e) => {
+                                    eprintln!("{e:#}");
+                                    std::process::exit(4);
+                                }
+                            }
+                        }
+                    }
                 }
                 self.tick = self.tick.wrapping_add(1);
                 w.request_redraw();

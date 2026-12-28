@@ -42,6 +42,7 @@ const INDICES: [u16; 36] = [
 
 pub struct Scene {
     package: Option<package_render::Batch>,
+    streamed: std::collections::BTreeMap<u32, package_render::Batch>,
     world: Option<alpine::Alpine>,
     culling: Option<Culling>,
     load: Workload,
@@ -140,6 +141,7 @@ impl Scene {
             .create_view(&Default::default());
         Self {
             package: None,
+            streamed: Default::default(),
             world: None,
             culling: None,
             load: Workload::new(100, 100),
@@ -235,6 +237,14 @@ impl Scene {
                     pass.draw_indexed(0..36, 0, 0..p.count);
                 } else {
                     pass.draw(0..p.vertices, 0..p.count);
+                }
+                for extra in self.streamed.values() {
+                    if extra.count == 0 {
+                        continue;
+                    }
+                    pass.set_pipeline(&extra.pipeline);
+                    pass.set_bind_group(0, &extra.group, &[]);
+                    pass.draw(0..extra.vertices, 0..extra.count);
                 }
             } else if let Some(c) = &self.culling {
                 c.draw(&mut pass)

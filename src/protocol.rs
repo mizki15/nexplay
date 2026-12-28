@@ -3,17 +3,22 @@ use glam::{Mat4, Quat, Vec3};
 use std::collections::BTreeMap;
 
 pub const MAX_BYTES: usize = 8 + 4096 * 64;
+pub const STREAM_ENTITIES: usize = 24;
 pub const MAX_ENTITIES: usize = 100_000;
 
 #[derive(Clone, Copy)]
 pub struct Entity {
     pub transform: Mat4,
     pub material: u32,
+    pub mesh: u32,
 }
 
 #[derive(Default)]
 pub struct World {
     entities: BTreeMap<u32, Entity>,
+    pub mesh_mask: u32,
+    pub audio_mask: u32,
+    pub audio_id: u32,
     pub audio_requested: bool,
     pub camera: Option<Mat4>,
 }
@@ -45,7 +50,7 @@ impl World {
         sound: bool,
         max_entities: usize,
     ) -> Result<(), &'static str> {
-        let mut audio = false;
+        let mut audio = 0;
         if !(8..=MAX_BYTES).contains(&bytes.len()) {
             return Err("invalid command buffer size");
         }
@@ -62,10 +67,16 @@ impl World {
             });
             let [op, id, mesh, flags, ..] = words;
             if op == 5 {
-                if !sound || audio || id != 1 || words[2..].iter().any(|v| *v != 0) {
+                if !(if id == 1 {
+                    sound
+                } else {
+                    id < 32 && self.audio_mask & (1 << id) != 0
+                }) || audio != 0
+                    || words[2..].iter().any(|v| *v != 0)
+                {
                     return Err("invalid audio request");
                 }
-                audio = true;
+                audio = id;
                 continue;
             }
             if flags != 0 || words[15] != 0 || (id == 0) != (op == 4) {
@@ -110,7 +121,7 @@ impl World {
             }
             let mat = match op {
                 1 if prev.is_none()
-                    && mesh == 1
+                    && (mesh == 1 || (mesh < 32 && self.mesh_mask & (1 << mesh) != 0))
                     && material > 0
                     && material as usize <= materials =>
                 {
@@ -128,6 +139,7 @@ impl World {
                 Some(Entity {
                     transform: Mat4::from_scale_rotation_translation(scale, rot.normalize(), pos),
                     material: mat,
+                    mesh: prev.map_or(mesh, |p| p.mesh),
                 }),
             );
         }
@@ -139,7 +151,8 @@ impl World {
             }
         }
         self.camera = camera;
-        self.audio_requested = audio;
+        self.audio_requested = audio != 0;
+        self.audio_id = audio;
         Ok(())
     }
 }

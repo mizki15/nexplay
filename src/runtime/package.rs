@@ -29,16 +29,16 @@ struct Entry {
     wasm: String,
     scene: String,
 }
-#[derive(Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Asset {
-    path: String,
-    kind: String,
-    size_bytes: usize,
-    sha256: String,
+pub(super) struct Asset {
+    pub path: String,
+    pub kind: String,
+    pub size_bytes: usize,
+    pub sha256: String,
     startup: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    chunks: Vec<String>,
+    pub chunks: Vec<String>,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -53,7 +53,7 @@ pub(super) struct Manifest {
     render_profile: String,
     required_gpu_features: Vec<String>,
     permissions: Vec<String>,
-    files: Vec<Asset>,
+    pub files: Vec<Asset>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -62,6 +62,7 @@ struct Scene {
 }
 
 pub struct Package {
+    pub plan: super::stream::Plan,
     pub media: super::media::Media,
     pub title: String,
     pub materials: Vec<[f32; 3]>,
@@ -88,14 +89,17 @@ pub fn load(
     ensure!(manifest.len() <= MANIFEST, "manifest too large");
     let m: Manifest = serde_json::from_slice(manifest).context("manifest.json")?;
     ensure!(
-        matches!(m.schema_version, 1 | 2) && m.abi_version == 1 && m.min_runtime <= version(),
+        matches!(m.schema_version, 1..=3) && m.abi_version == 1 && m.min_runtime <= version(),
         "unsupported runtime or ABI"
     );
     ensure!(
         ((m.schema_version == 1 && m.render_profile == "builtin_cube_v1" && m.files.len() == 2)
             || (m.schema_version == 2
                 && m.render_profile == "media_v1"
-                && (3..=5).contains(&m.files.len())))
+                && (3..=5).contains(&m.files.len()))
+            || (m.schema_version == 3
+                && m.render_profile == "stream_v1"
+                && (3..=37).contains(&m.files.len())))
             && m.required_gpu_features.is_empty()
             && m.permissions.is_empty(),
         "unsupported profile, features or permissions"
@@ -127,7 +131,12 @@ pub fn load(
         "missing required file"
     );
     let mut data: [Vec<u8>; 5] = Default::default();
+    let mut plan = super::stream::Plan::default();
     for a in &m.files {
+        if !a.startup && m.schema_version == 3 {
+            plan.add(a.clone())?;
+            continue;
+        }
         let i = ASSETS
             .iter()
             .position(|v| v.0 == a.path)
@@ -180,7 +189,9 @@ pub fn load(
         worker.max_entities = worker.max_entities.min(3_600_000 / mesh.vertices.len());
     }
     worker.sound = sound.is_some();
+    plan.configure(&mut worker);
     Ok(Package {
+        plan,
         title: m.title,
         media: super::media::Media::new(model, sound),
         worker,
@@ -194,7 +205,10 @@ pub fn valid_hash(s: &str) -> bool {
 }
 pub fn local(path: &Path) -> Result<Package> {
     let raw = read(path, MANIFEST)?;
-    let p = load(&raw, |name, n, _, _| read(&path.with_file_name(name), n))?;
+    let mut p = load(&raw, |name, n, _, _| read(&path.with_file_name(name), n))?;
+    let base = path.to_path_buf();
+    p.plan
+        .attach(move |a| read(&base.with_file_name(&a.path), a.size_bytes));
     println!("manifest_sha256={}", digest(&raw));
     Ok(p)
 }
@@ -221,12 +235,49 @@ pub fn pack(src: &Path, out: &Path, chunked: bool) -> Result<()> {
             },
         });
     }
+    let mut extra = Vec::new();
+    for name in &project.assets {
+        if let Some((_, kind, max)) = super::stream::spec(name) {
+            let bytes = read(&src.join(name), max)?;
+            ensure!(
+                extra.len() < 32
+                    && extra
+                        .iter()
+                        .map(|(_, b): &(String, Vec<u8>)| b.len())
+                        .sum::<usize>()
+                        + bytes.len()
+                        <= 192 << 20,
+                "stream budget exceeded"
+            );
+            let a = Asset {
+                path: name.clone(),
+                kind: kind.into(),
+                size_bytes: bytes.len(),
+                sha256: digest(&bytes),
+                startup: false,
+                chunks: if chunked && bytes.len() > CHUNK {
+                    bytes.chunks(CHUNK).map(digest).collect()
+                } else {
+                    vec![]
+                },
+            };
+            super::stream::decode(&a, bytes.clone())?;
+            files.push(a);
+            extra.push((name.clone(), bytes));
+        }
+    }
     ensure!(
         files.len() == 2 + project.assets.len(),
         "unexpected or duplicate project asset"
     );
     let raw = serde_json::to_vec_pretty(&Manifest {
-        schema_version: if media { 2 } else { 1 },
+        schema_version: if !extra.is_empty() {
+            3
+        } else if media {
+            2
+        } else {
+            1
+        },
         game_id: project.game_id,
         game_version: project.game_version,
         title: project.title,
@@ -236,7 +287,14 @@ pub fn pack(src: &Path, out: &Path, chunked: bool) -> Result<()> {
             wasm: ASSETS[0].0.into(),
             scene: ASSETS[1].0.into(),
         },
-        render_profile: if media { "media_v1" } else { "builtin_cube_v1" }.into(),
+        render_profile: if !extra.is_empty() {
+            "stream_v1"
+        } else if media {
+            "media_v1"
+        } else {
+            "builtin_cube_v1"
+        }
+        .into(),
         required_gpu_features: vec![],
         permissions: vec![],
         files,
@@ -245,7 +303,12 @@ pub fn pack(src: &Path, out: &Path, chunked: bool) -> Result<()> {
         Ok(data[ASSETS.iter().position(|v| v.0 == name).unwrap()].clone())
     })?;
     fs::create_dir(out).context("choose a new output directory under an existing parent")?;
-    for ((path, _, _), bytes) in ASSETS.into_iter().zip(data) {
+    for (path, bytes) in ASSETS
+        .into_iter()
+        .map(|v| v.0.to_owned())
+        .zip(data)
+        .chain(extra)
+    {
         if bytes.is_empty() {
             continue;
         }

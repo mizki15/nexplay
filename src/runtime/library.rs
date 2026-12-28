@@ -119,6 +119,7 @@ impl Entry {
             return Ok(trial);
         }
         // Only a fresh worker gets to run the user's actual session.
+        trial.plan.verify()?;
         trial.worker.initialize()?;
         for tick in 0..60 {
             trial
