@@ -11,7 +11,9 @@ pub use package_render::{TexturedMesh, Upload};
 mod player;
 pub mod protocol;
 mod replay;
+mod stream_timing;
 mod timing;
+pub use stream_timing::{StreamCost, StreamTimer};
 mod workload;
 pub use bench::TICKS;
 use glam::{Mat4, Vec3};
@@ -111,7 +113,8 @@ impl Scene {
         let info = serde_json::json!({"backend":format!("{:?}",a.backend),"adapter":a.name,
  "driver":a.driver,"timestamp_supported":adapter.features().contains(Features::TIMESTAMP_QUERY)});
         let required_features = if timing {
-            adapter.features() & Features::TIMESTAMP_QUERY
+            adapter.features()
+                & (Features::TIMESTAMP_QUERY | Features::TIMESTAMP_QUERY_INSIDE_ENCODERS)
         } else {
             Features::empty()
         };

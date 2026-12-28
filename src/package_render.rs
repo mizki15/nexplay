@@ -115,6 +115,7 @@ pub struct Upload {
 // Write whole vertices and scanlines, never exposing a partially filled batch.
 fn transfer(
     q: &Queue,
+    mut recorder: Option<(&Device, &mut CommandEncoder)>,
     (corners, tex): &(Buffer, Texture),
     mesh: &TexturedMesh,
     cursor: &mut usize,
@@ -125,7 +126,17 @@ fn transfer(
     if start < vertices.len() {
         let n = (vertices.len() - start).min(limit / 32 * 32);
         if n > 0 {
-            q.write_buffer(corners, start as u64, &vertices[start..start + n]);
+            let data = &vertices[start..start + n];
+            if let Some((d, enc)) = &mut recorder {
+                let src = d.create_buffer_init(&util::BufferInitDescriptor {
+                    label: Some("stream vertices"),
+                    contents: data,
+                    usage: BufferUsages::MAP_WRITE | BufferUsages::COPY_SRC,
+                });
+                enc.copy_buffer_to_buffer(&src, 0, corners, start as u64, n as u64);
+            } else {
+                q.write_buffer(corners, start as u64, data);
+            }
             *cursor += n;
         }
     }
@@ -136,20 +147,61 @@ fn transfer(
         if rows > 0 {
             let mut dst = tex.as_image_copy();
             dst.origin.y = (offset / pitch) as u32;
-            q.write_texture(
-                dst,
-                &mesh.rgba[offset..offset + rows * pitch],
-                TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(pitch as u32),
-                    rows_per_image: None,
-                },
-                Extent3d {
-                    width: mesh.width,
-                    height: rows as u32,
-                    depth_or_array_layers: 1,
-                },
-            );
+            if let Some((d, enc)) = recorder {
+                let stride = pitch.next_multiple_of(COPY_BYTES_PER_ROW_ALIGNMENT as usize);
+                let src = d.create_buffer(&BufferDescriptor {
+                    label: Some("stream scanlines"),
+                    size: (stride * rows) as u64,
+                    usage: BufferUsages::MAP_WRITE | BufferUsages::COPY_SRC,
+                    mapped_at_creation: true,
+                });
+                {
+                    let mut mapped = src.slice(..).get_mapped_range_mut();
+                    let data = &mesh.rgba[offset..offset + rows * pitch];
+                    if stride == pitch {
+                        mapped.copy_from_slice(data);
+                    } else {
+                        for (out, row) in mapped
+                            .chunks_exact_mut(stride)
+                            .zip(data.chunks_exact(pitch))
+                        {
+                            out[..pitch].copy_from_slice(row);
+                        }
+                    }
+                }
+                src.unmap();
+                enc.copy_buffer_to_texture(
+                    TexelCopyBufferInfo {
+                        buffer: &src,
+                        layout: TexelCopyBufferLayout {
+                            offset: 0,
+                            bytes_per_row: Some(stride as u32),
+                            rows_per_image: None,
+                        },
+                    },
+                    dst,
+                    Extent3d {
+                        width: mesh.width,
+                        height: rows as u32,
+                        depth_or_array_layers: 1,
+                    },
+                );
+            } else {
+                q.write_texture(
+                    dst,
+                    &mesh.rgba[offset..offset + rows * pitch],
+                    TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(pitch as u32),
+                        rows_per_image: None,
+                    },
+                    Extent3d {
+                        width: mesh.width,
+                        height: rows as u32,
+                        depth_or_array_layers: 1,
+                    },
+                );
+            }
             *cursor += rows * pitch;
         }
     }
@@ -175,7 +227,22 @@ impl Scene {
         }
     }
     pub fn step_upload(&self, u: &mut Upload, limit: usize) -> (usize, bool) {
-        let n = transfer(&self.queue, &u.targets, &u.mesh, &mut u.cursor, limit);
+        self.record_upload(u, limit, None)
+    }
+    pub(super) fn record_upload(
+        &self,
+        u: &mut Upload,
+        limit: usize,
+        enc: Option<&mut CommandEncoder>,
+    ) -> (usize, bool) {
+        let n = transfer(
+            &self.queue,
+            enc.map(|e| (&self.device, e)),
+            &u.targets,
+            &u.mesh,
+            &mut u.cursor,
+            limit,
+        );
         (
             n,
             u.cursor == u.mesh.vertices.len() * 32 + u.mesh.rgba.len(),
@@ -190,7 +257,7 @@ impl Scene {
     }
     pub fn upload_mesh(&mut self, id: u32, model: &TexturedMesh) {
         let (batch, targets) = self.allocate_stream(model);
-        transfer(&self.queue, &targets, model, &mut 0, usize::MAX);
+        transfer(&self.queue, None, &targets, model, &mut 0, usize::MAX);
         self.streamed.insert(id, batch);
     }
     pub fn package_frame(
@@ -211,7 +278,7 @@ impl Scene {
                 None,
             );
             if let (Some(t), Some(m)) = (targets, model) {
-                transfer(&self.queue, &t, m, &mut 0, usize::MAX);
+                transfer(&self.queue, None, &t, m, &mut 0, usize::MAX);
             }
             batch
         });
