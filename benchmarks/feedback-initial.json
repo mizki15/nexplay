@@ -1,0 +1,2520 @@
+{
+  "device": {
+    "adapter": "NVIDIA GeForce RTX 3060 Ti",
+    "backend": "Dx12",
+    "driver": "32.0.16.1088",
+    "timestamp_supported": true
+  },
+  "runs": [
+    {
+      "run": 1,
+      "mode": "present",
+      "scene": "all",
+      "first": 487.248,
+      "load": 398.972,
+      "frames": 81,
+      "p50": 6.049,
+      "p95": 6.756,
+      "worst": 13.152,
+      "over10": 2,
+      "peak": 177.945,
+      "end": 177.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          5,
+          1024
+        ],
+        [
+          7,
+          512
+        ],
+        [
+          15,
+          1536
+        ],
+        [
+          18,
+          2560
+        ],
+        [
+          20,
+          3584
+        ],
+        [
+          22,
+          4608
+        ],
+        [
+          24,
+          5120
+        ]
+      ],
+      "active_frames": 65,
+      "active_p95": 6.799,
+      "active_max": 13.152,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 886.22,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        398.97
+      ]
+    },
+    {
+      "run": 1,
+      "mode": "observe",
+      "scene": "all",
+      "first": 441.538,
+      "load": 353.632,
+      "frames": 83,
+      "p50": 6.098,
+      "p95": 6.89,
+      "worst": 13.498,
+      "over10": 2,
+      "peak": 177.949,
+      "end": 177.949,
+      "timed": 45,
+      "writes": 45,
+      "max_lag": 2,
+      "cpu_draw": 0.287,
+      "cpu_draw_p95": 0.613,
+      "cpu_copy": 0.396,
+      "cpu_copy_p95": 1.512,
+      "gpu_draw": 0.027,
+      "gpu_draw_p95": 0.101,
+      "gpu_copy": 0.106,
+      "gpu_copy_p95": 0.23,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          5,
+          1024
+        ],
+        [
+          7,
+          512
+        ],
+        [
+          16,
+          1536
+        ],
+        [
+          19,
+          2560
+        ],
+        [
+          22,
+          3584
+        ],
+        [
+          25,
+          4608
+        ],
+        [
+          27,
+          5120
+        ],
+        [
+          28,
+          2560
+        ],
+        [
+          30,
+          1280
+        ],
+        [
+          32,
+          2304
+        ],
+        [
+          34,
+          3328
+        ],
+        [
+          37,
+          4352
+        ],
+        [
+          40,
+          5120
+        ]
+      ],
+      "active_frames": 59,
+      "active_p95": 7.3,
+      "active_max": 13.498,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 795.17,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        353.63
+      ]
+    },
+    {
+      "run": 1,
+      "mode": "cost",
+      "scene": "all",
+      "first": 434.722,
+      "load": 309.689,
+      "frames": 82,
+      "p50": 6.074,
+      "p95": 6.758,
+      "worst": 17.332,
+      "over10": 1,
+      "peak": 177.949,
+      "end": 177.949,
+      "timed": 36,
+      "writes": 36,
+      "max_lag": 2,
+      "cpu_draw": 0.248,
+      "cpu_draw_p95": 0.578,
+      "cpu_copy": 1.086,
+      "cpu_copy_p95": 3.53,
+      "gpu_draw": 0.034,
+      "gpu_draw_p95": 0.103,
+      "gpu_copy": 0.179,
+      "gpu_copy_p95": 0.285,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          5,
+          1024
+        ],
+        [
+          7,
+          2048
+        ],
+        [
+          8,
+          3072
+        ],
+        [
+          9,
+          4096
+        ],
+        [
+          12,
+          1024
+        ],
+        [
+          13,
+          2048
+        ],
+        [
+          16,
+          3072
+        ],
+        [
+          17,
+          5120
+        ],
+        [
+          20,
+          2560
+        ],
+        [
+          24,
+          4608
+        ],
+        [
+          28,
+          2560
+        ],
+        [
+          32,
+          3584
+        ],
+        [
+          33,
+          5120
+        ]
+      ],
+      "active_frames": 51,
+      "active_p95": 7.439,
+      "active_max": 17.332,
+      "active_over10": 1,
+      "max_sent": 4.998,
+      "ready": 744.411,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        309.69
+      ]
+    },
+    {
+      "run": 1,
+      "mode": "present",
+      "scene": "rotate",
+      "first": 428.17,
+      "load": 132.138,
+      "frames": 339,
+      "p50": 6.077,
+      "p95": 6.403,
+      "worst": 11.222,
+      "over10": 2,
+      "peak": 114.945,
+      "end": 105.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          5,
+          1024
+        ],
+        [
+          7,
+          512
+        ],
+        [
+          9,
+          1536
+        ],
+        [
+          11,
+          2560
+        ],
+        [
+          13,
+          3584
+        ],
+        [
+          15,
+          4608
+        ],
+        [
+          22,
+          5120
+        ]
+      ],
+      "active_frames": 72,
+      "active_p95": 6.818,
+      "active_max": 11.222,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 560.308,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        132.14,
+        103.49,
+        103.59,
+        78.38
+      ]
+    },
+    {
+      "run": 1,
+      "mode": "observe",
+      "scene": "rotate",
+      "first": 442.278,
+      "load": 143.452,
+      "frames": 339,
+      "p50": 6.079,
+      "p95": 6.382,
+      "worst": 12.354,
+      "over10": 2,
+      "peak": 114.949,
+      "end": 105.949,
+      "timed": 47,
+      "writes": 47,
+      "max_lag": 2,
+      "cpu_draw": 0.191,
+      "cpu_draw_p95": 0.48,
+      "cpu_copy": 1.106,
+      "cpu_copy_p95": 1.464,
+      "gpu_draw": 0.022,
+      "gpu_draw_p95": 0.246,
+      "gpu_copy": 0.18,
+      "gpu_copy_p95": 0.804,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          6,
+          1024
+        ],
+        [
+          7,
+          512
+        ],
+        [
+          14,
+          1536
+        ],
+        [
+          16,
+          2560
+        ],
+        [
+          20,
+          3584
+        ],
+        [
+          24,
+          4608
+        ],
+        [
+          169,
+          5120
+        ]
+      ],
+      "active_frames": 67,
+      "active_p95": 6.822,
+      "active_max": 12.354,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 585.73,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        143.45,
+        85.38,
+        79.24,
+        78.62
+      ]
+    },
+    {
+      "run": 1,
+      "mode": "cost",
+      "scene": "rotate",
+      "first": 424.801,
+      "load": 76.486,
+      "frames": 339,
+      "p50": 6.078,
+      "p95": 6.336,
+      "worst": 11.559,
+      "over10": 2,
+      "peak": 114.949,
+      "end": 105.949,
+      "timed": 35,
+      "writes": 35,
+      "max_lag": 2,
+      "cpu_draw": 0.194,
+      "cpu_draw_p95": 0.731,
+      "cpu_copy": 1.159,
+      "cpu_copy_p95": 1.434,
+      "gpu_draw": 0.029,
+      "gpu_draw_p95": 0.242,
+      "gpu_copy": 0.203,
+      "gpu_copy_p95": 0.803,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          3,
+          3072
+        ],
+        [
+          5,
+          4096
+        ],
+        [
+          6,
+          3072
+        ],
+        [
+          8,
+          5120
+        ]
+      ],
+      "active_frames": 62,
+      "active_p95": 6.675,
+      "active_max": 11.559,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 501.287,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        76.49,
+        85.35,
+        91.29,
+        103.16
+      ]
+    },
+    {
+      "run": 2,
+      "mode": "cost",
+      "scene": "all",
+      "first": 437.013,
+      "load": 345.686,
+      "frames": 82,
+      "p50": 6.076,
+      "p95": 6.736,
+      "worst": 14.301,
+      "over10": 1,
+      "peak": 177.949,
+      "end": 177.949,
+      "timed": 35,
+      "writes": 35,
+      "max_lag": 2,
+      "cpu_draw": 0.282,
+      "cpu_draw_p95": 0.697,
+      "cpu_copy": 1.173,
+      "cpu_copy_p95": 2.937,
+      "gpu_draw": 0.032,
+      "gpu_draw_p95": 0.102,
+      "gpu_copy": 0.176,
+      "gpu_copy_p95": 0.297,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          5,
+          1024
+        ],
+        [
+          7,
+          2048
+        ],
+        [
+          8,
+          3072
+        ],
+        [
+          10,
+          4096
+        ],
+        [
+          12,
+          1024
+        ],
+        [
+          14,
+          2048
+        ],
+        [
+          16,
+          3072
+        ],
+        [
+          17,
+          5120
+        ],
+        [
+          20,
+          2560
+        ],
+        [
+          24,
+          4608
+        ],
+        [
+          28,
+          2560
+        ],
+        [
+          32,
+          3584
+        ],
+        [
+          34,
+          5120
+        ]
+      ],
+      "active_frames": 57,
+      "active_p95": 7.053,
+      "active_max": 14.301,
+      "active_over10": 1,
+      "max_sent": 4.998,
+      "ready": 782.699,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        345.69
+      ]
+    },
+    {
+      "run": 2,
+      "mode": "observe",
+      "scene": "all",
+      "first": 398.371,
+      "load": 251.464,
+      "frames": 82,
+      "p50": 6.065,
+      "p95": 6.825,
+      "worst": 12.58,
+      "over10": 2,
+      "peak": 177.949,
+      "end": 177.949,
+      "timed": 31,
+      "writes": 31,
+      "max_lag": 2,
+      "cpu_draw": 0.33,
+      "cpu_draw_p95": 0.741,
+      "cpu_copy": 1.149,
+      "cpu_copy_p95": 1.61,
+      "gpu_draw": 0.032,
+      "gpu_draw_p95": 0.102,
+      "gpu_copy": 0.173,
+      "gpu_copy_p95": 0.313,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          7,
+          1024
+        ],
+        [
+          9,
+          2048
+        ],
+        [
+          12,
+          3072
+        ],
+        [
+          14,
+          4096
+        ],
+        [
+          16,
+          5120
+        ]
+      ],
+      "active_frames": 42,
+      "active_p95": 6.977,
+      "active_max": 12.58,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 649.834,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        251.46
+      ]
+    },
+    {
+      "run": 2,
+      "mode": "present",
+      "scene": "all",
+      "first": 385.706,
+      "load": 282.669,
+      "frames": 82,
+      "p50": 6.078,
+      "p95": 6.559,
+      "worst": 11.36,
+      "over10": 2,
+      "peak": 177.945,
+      "end": 177.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          6,
+          1024
+        ],
+        [
+          7,
+          512
+        ],
+        [
+          15,
+          1536
+        ],
+        [
+          17,
+          2560
+        ],
+        [
+          19,
+          3584
+        ],
+        [
+          23,
+          4608
+        ],
+        [
+          27,
+          5120
+        ]
+      ],
+      "active_frames": 47,
+      "active_p95": 6.838,
+      "active_max": 11.36,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 668.375,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        282.67
+      ]
+    },
+    {
+      "run": 2,
+      "mode": "cost",
+      "scene": "rotate",
+      "first": 411.299,
+      "load": 88.161,
+      "frames": 339,
+      "p50": 6.074,
+      "p95": 6.358,
+      "worst": 11.813,
+      "over10": 1,
+      "peak": 114.949,
+      "end": 105.949,
+      "timed": 36,
+      "writes": 36,
+      "max_lag": 2,
+      "cpu_draw": 0.253,
+      "cpu_draw_p95": 0.827,
+      "cpu_copy": 1.134,
+      "cpu_copy_p95": 1.452,
+      "gpu_draw": 0.026,
+      "gpu_draw_p95": 0.247,
+      "gpu_copy": 0.215,
+      "gpu_copy_p95": 0.803,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          4,
+          4096
+        ],
+        [
+          6,
+          5120
+        ],
+        [
+          9,
+          2560
+        ],
+        [
+          12,
+          3584
+        ],
+        [
+          14,
+          4608
+        ],
+        [
+          15,
+          5120
+        ]
+      ],
+      "active_frames": 58,
+      "active_p95": 7.201,
+      "active_max": 11.813,
+      "active_over10": 1,
+      "max_sent": 4.998,
+      "ready": 499.46,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        88.16,
+        79.28,
+        79.13,
+        84.26
+      ]
+    },
+    {
+      "run": 2,
+      "mode": "observe",
+      "scene": "rotate",
+      "first": 434.301,
+      "load": 105.203,
+      "frames": 341,
+      "p50": 6.078,
+      "p95": 6.378,
+      "worst": 14.238,
+      "over10": 1,
+      "peak": 114.949,
+      "end": 105.949,
+      "timed": 39,
+      "writes": 39,
+      "max_lag": 2,
+      "cpu_draw": 0.191,
+      "cpu_draw_p95": 0.485,
+      "cpu_copy": 1.128,
+      "cpu_copy_p95": 1.598,
+      "gpu_draw": 0.025,
+      "gpu_draw_p95": 0.238,
+      "gpu_copy": 0.2,
+      "gpu_copy_p95": 0.804,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          7,
+          1024
+        ],
+        [
+          9,
+          2048
+        ],
+        [
+          11,
+          3072
+        ],
+        [
+          13,
+          4096
+        ],
+        [
+          15,
+          5120
+        ]
+      ],
+      "active_frames": 61,
+      "active_p95": 6.811,
+      "active_max": 14.238,
+      "active_over10": 1,
+      "max_sent": 4.998,
+      "ready": 539.504,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        105.2,
+        79.19,
+        79.26,
+        84.81
+      ]
+    },
+    {
+      "run": 2,
+      "mode": "present",
+      "scene": "rotate",
+      "first": 409.666,
+      "load": 148.522,
+      "frames": 339,
+      "p50": 6.077,
+      "p95": 6.356,
+      "worst": 12.497,
+      "over10": 2,
+      "peak": 114.945,
+      "end": 105.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          7,
+          1024
+        ],
+        [
+          8,
+          512
+        ],
+        [
+          15,
+          1536
+        ],
+        [
+          19,
+          2560
+        ],
+        [
+          21,
+          3584
+        ],
+        [
+          23,
+          4608
+        ],
+        [
+          25,
+          5120
+        ]
+      ],
+      "active_frames": 71,
+      "active_p95": 6.814,
+      "active_max": 12.497,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 558.188,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        148.52,
+        79.24,
+        85.29,
+        96.91
+      ]
+    },
+    {
+      "run": 3,
+      "mode": "observe",
+      "scene": "all",
+      "first": 438.699,
+      "load": 325.739,
+      "frames": 82,
+      "p50": 6.087,
+      "p95": 6.541,
+      "worst": 14.298,
+      "over10": 2,
+      "peak": 177.949,
+      "end": 177.949,
+      "timed": 36,
+      "writes": 36,
+      "max_lag": 2,
+      "cpu_draw": 0.255,
+      "cpu_draw_p95": 0.574,
+      "cpu_copy": 1.123,
+      "cpu_copy_p95": 1.557,
+      "gpu_draw": 0.029,
+      "gpu_draw_p95": 0.102,
+      "gpu_copy": 0.186,
+      "gpu_copy_p95": 0.286,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          8,
+          1024
+        ],
+        [
+          10,
+          512
+        ],
+        [
+          12,
+          1536
+        ],
+        [
+          14,
+          2560
+        ],
+        [
+          17,
+          3584
+        ],
+        [
+          24,
+          4608
+        ],
+        [
+          27,
+          5120
+        ]
+      ],
+      "active_frames": 54,
+      "active_p95": 7.086,
+      "active_max": 14.298,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 764.439,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        325.74
+      ]
+    },
+    {
+      "run": 3,
+      "mode": "cost",
+      "scene": "all",
+      "first": 415.016,
+      "load": 314.019,
+      "frames": 82,
+      "p50": 6.1,
+      "p95": 6.52,
+      "worst": 14.505,
+      "over10": 1,
+      "peak": 177.949,
+      "end": 177.949,
+      "timed": 34,
+      "writes": 34,
+      "max_lag": 2,
+      "cpu_draw": 0.23,
+      "cpu_draw_p95": 0.491,
+      "cpu_copy": 1.156,
+      "cpu_copy_p95": 3.006,
+      "gpu_draw": 0.047,
+      "gpu_draw_p95": 0.103,
+      "gpu_copy": 0.195,
+      "gpu_copy_p95": 0.3,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          7,
+          512
+        ],
+        [
+          8,
+          1536
+        ],
+        [
+          9,
+          2560
+        ],
+        [
+          12,
+          4608
+        ],
+        [
+          16,
+          1152
+        ],
+        [
+          20,
+          3200
+        ],
+        [
+          22,
+          4224
+        ],
+        [
+          25,
+          5120
+        ]
+      ],
+      "active_frames": 52,
+      "active_p95": 7.156,
+      "active_max": 14.505,
+      "active_over10": 1,
+      "max_sent": 4.998,
+      "ready": 729.035,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        314.02
+      ]
+    },
+    {
+      "run": 3,
+      "mode": "present",
+      "scene": "all",
+      "first": 411.214,
+      "load": 307.671,
+      "frames": 82,
+      "p50": 6.101,
+      "p95": 6.848,
+      "worst": 12.272,
+      "over10": 2,
+      "peak": 177.945,
+      "end": 177.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          5,
+          1024
+        ],
+        [
+          7,
+          512
+        ],
+        [
+          12,
+          1536
+        ],
+        [
+          14,
+          2560
+        ],
+        [
+          16,
+          3584
+        ],
+        [
+          27,
+          4608
+        ],
+        [
+          31,
+          5120
+        ]
+      ],
+      "active_frames": 51,
+      "active_p95": 6.928,
+      "active_max": 12.272,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 718.885,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        307.67
+      ]
+    },
+    {
+      "run": 3,
+      "mode": "observe",
+      "scene": "rotate",
+      "first": 402.131,
+      "load": 108.254,
+      "frames": 339,
+      "p50": 6.083,
+      "p95": 6.394,
+      "worst": 11.523,
+      "over10": 2,
+      "peak": 114.949,
+      "end": 105.949,
+      "timed": 40,
+      "writes": 40,
+      "max_lag": 2,
+      "cpu_draw": 0.255,
+      "cpu_draw_p95": 0.349,
+      "cpu_copy": 1.184,
+      "cpu_copy_p95": 1.543,
+      "gpu_draw": 0.024,
+      "gpu_draw_p95": 0.219,
+      "gpu_copy": 0.197,
+      "gpu_copy_p95": 0.804,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          6,
+          1024
+        ],
+        [
+          7,
+          512
+        ],
+        [
+          9,
+          1536
+        ],
+        [
+          11,
+          2560
+        ],
+        [
+          13,
+          3584
+        ],
+        [
+          15,
+          4608
+        ],
+        [
+          17,
+          5120
+        ]
+      ],
+      "active_frames": 63,
+      "active_p95": 6.883,
+      "active_max": 11.523,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 510.386,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        108.25,
+        85.43,
+        91.71,
+        78.47
+      ]
+    },
+    {
+      "run": 3,
+      "mode": "cost",
+      "scene": "rotate",
+      "first": 472.068,
+      "load": 96.789,
+      "frames": 338,
+      "p50": 6.077,
+      "p95": 6.36,
+      "worst": 12.469,
+      "over10": 2,
+      "peak": 114.949,
+      "end": 105.949,
+      "timed": 36,
+      "writes": 36,
+      "max_lag": 2,
+      "cpu_draw": 0.244,
+      "cpu_draw_p95": 0.9,
+      "cpu_copy": 1.128,
+      "cpu_copy_p95": 1.552,
+      "gpu_draw": 0.026,
+      "gpu_draw_p95": 1.032,
+      "gpu_copy": 0.205,
+      "gpu_copy_p95": 0.804,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          4,
+          3072
+        ],
+        [
+          6,
+          4096
+        ],
+        [
+          7,
+          3072
+        ],
+        [
+          8,
+          4096
+        ],
+        [
+          9,
+          5120
+        ],
+        [
+          13,
+          2560
+        ],
+        [
+          16,
+          4608
+        ],
+        [
+          18,
+          5120
+        ]
+      ],
+      "active_frames": 58,
+      "active_p95": 7.27,
+      "active_max": 12.469,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 568.857,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        96.79,
+        79.27,
+        79.21,
+        78.16
+      ]
+    },
+    {
+      "run": 3,
+      "mode": "present",
+      "scene": "rotate",
+      "first": 446.954,
+      "load": 125.092,
+      "frames": 339,
+      "p50": 6.079,
+      "p95": 6.338,
+      "worst": 13.69,
+      "over10": 2,
+      "peak": 114.945,
+      "end": 105.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          7,
+          1024
+        ],
+        [
+          9,
+          512
+        ],
+        [
+          13,
+          1536
+        ],
+        [
+          15,
+          2560
+        ],
+        [
+          17,
+          3584
+        ],
+        [
+          19,
+          4608
+        ],
+        [
+          21,
+          5120
+        ]
+      ],
+      "active_frames": 63,
+      "active_p95": 6.724,
+      "active_max": 13.69,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 572.046,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        125.09,
+        79.18,
+        79.23,
+        78.46
+      ]
+    },
+    {
+      "run": 4,
+      "mode": "present",
+      "scene": "all",
+      "first": 447.831,
+      "load": 274.68,
+      "frames": 83,
+      "p50": 6.079,
+      "p95": 6.512,
+      "worst": 12.497,
+      "over10": 2,
+      "peak": 177.945,
+      "end": 177.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          7,
+          1024
+        ],
+        [
+          8,
+          512
+        ],
+        [
+          12,
+          1536
+        ],
+        [
+          14,
+          2560
+        ],
+        [
+          23,
+          3584
+        ],
+        [
+          25,
+          4608
+        ],
+        [
+          27,
+          5120
+        ]
+      ],
+      "active_frames": 46,
+      "active_p95": 6.689,
+      "active_max": 12.497,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 722.51,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        274.68
+      ]
+    },
+    {
+      "run": 4,
+      "mode": "cost",
+      "scene": "all",
+      "first": 425.001,
+      "load": 249.996,
+      "frames": 81,
+      "p50": 6.075,
+      "p95": 6.68,
+      "worst": 14.063,
+      "over10": 2,
+      "peak": 177.949,
+      "end": 177.949,
+      "timed": 28,
+      "writes": 28,
+      "max_lag": 2,
+      "cpu_draw": 0.377,
+      "cpu_draw_p95": 1.356,
+      "cpu_copy": 1.111,
+      "cpu_copy_p95": 1.538,
+      "gpu_draw": 0.038,
+      "gpu_draw_p95": 0.071,
+      "gpu_copy": 0.176,
+      "gpu_copy_p95": 0.246,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          2,
+          3072
+        ],
+        [
+          3,
+          4096
+        ],
+        [
+          8,
+          2560
+        ],
+        [
+          11,
+          4608
+        ],
+        [
+          12,
+          5120
+        ]
+      ],
+      "active_frames": 40,
+      "active_p95": 7.091,
+      "active_max": 14.063,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 674.997,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        250.0
+      ]
+    },
+    {
+      "run": 4,
+      "mode": "observe",
+      "scene": "all",
+      "first": 430.418,
+      "load": 292.819,
+      "frames": 83,
+      "p50": 6.078,
+      "p95": 6.692,
+      "worst": 14.138,
+      "over10": 2,
+      "peak": 177.949,
+      "end": 177.949,
+      "timed": 38,
+      "writes": 38,
+      "max_lag": 2,
+      "cpu_draw": 0.244,
+      "cpu_draw_p95": 0.503,
+      "cpu_copy": 1.094,
+      "cpu_copy_p95": 1.285,
+      "gpu_draw": 0.023,
+      "gpu_draw_p95": 0.102,
+      "gpu_copy": 0.164,
+      "gpu_copy_p95": 0.268,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          8,
+          1024
+        ],
+        [
+          10,
+          512
+        ],
+        [
+          17,
+          1536
+        ],
+        [
+          19,
+          2560
+        ],
+        [
+          21,
+          3584
+        ],
+        [
+          23,
+          4608
+        ],
+        [
+          25,
+          5120
+        ]
+      ],
+      "active_frames": 49,
+      "active_p95": 6.83,
+      "active_max": 14.138,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 723.237,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        292.82
+      ]
+    },
+    {
+      "run": 4,
+      "mode": "present",
+      "scene": "rotate",
+      "first": 416.582,
+      "load": 148.316,
+      "frames": 339,
+      "p50": 6.079,
+      "p95": 6.339,
+      "worst": 13.121,
+      "over10": 2,
+      "peak": 114.945,
+      "end": 105.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          7,
+          1024
+        ],
+        [
+          8,
+          512
+        ],
+        [
+          16,
+          1536
+        ],
+        [
+          18,
+          2560
+        ],
+        [
+          20,
+          3584
+        ],
+        [
+          24,
+          4608
+        ],
+        [
+          169,
+          5120
+        ]
+      ],
+      "active_frames": 68,
+      "active_p95": 6.847,
+      "active_max": 13.121,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 564.898,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        148.32,
+        79.1,
+        79.25,
+        84.42
+      ]
+    },
+    {
+      "run": 4,
+      "mode": "cost",
+      "scene": "rotate",
+      "first": 431.237,
+      "load": 128.854,
+      "frames": 339,
+      "p50": 6.079,
+      "p95": 6.359,
+      "worst": 15.704,
+      "over10": 1,
+      "peak": 114.949,
+      "end": 105.949,
+      "timed": 40,
+      "writes": 40,
+      "max_lag": 2,
+      "cpu_draw": 0.235,
+      "cpu_draw_p95": 0.34,
+      "cpu_copy": 1.121,
+      "cpu_copy_p95": 2.855,
+      "gpu_draw": 0.025,
+      "gpu_draw_p95": 0.219,
+      "gpu_copy": 0.197,
+      "gpu_copy_p95": 0.803,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          6,
+          1536
+        ],
+        [
+          7,
+          2560
+        ],
+        [
+          8,
+          3584
+        ],
+        [
+          10,
+          1792
+        ],
+        [
+          12,
+          3840
+        ],
+        [
+          13,
+          4864
+        ],
+        [
+          15,
+          1216
+        ],
+        [
+          20,
+          3264
+        ],
+        [
+          22,
+          5120
+        ]
+      ],
+      "active_frames": 65,
+      "active_p95": 6.497,
+      "active_max": 15.704,
+      "active_over10": 1,
+      "max_sent": 4.998,
+      "ready": 560.091,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        128.85,
+        85.18,
+        79.12,
+        78.37
+      ]
+    },
+    {
+      "run": 4,
+      "mode": "observe",
+      "scene": "rotate",
+      "first": 443.626,
+      "load": 110.435,
+      "frames": 339,
+      "p50": 6.081,
+      "p95": 6.356,
+      "worst": 12.1,
+      "over10": 2,
+      "peak": 114.949,
+      "end": 105.949,
+      "timed": 41,
+      "writes": 41,
+      "max_lag": 2,
+      "cpu_draw": 0.219,
+      "cpu_draw_p95": 0.366,
+      "cpu_copy": 1.109,
+      "cpu_copy_p95": 1.499,
+      "gpu_draw": 0.024,
+      "gpu_draw_p95": 0.286,
+      "gpu_copy": 0.183,
+      "gpu_copy_p95": 0.803,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          7,
+          1024
+        ],
+        [
+          11,
+          2048
+        ],
+        [
+          13,
+          3072
+        ],
+        [
+          15,
+          4096
+        ],
+        [
+          17,
+          5120
+        ]
+      ],
+      "active_frames": 61,
+      "active_p95": 6.902,
+      "active_max": 12.1,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 554.061,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        110.43,
+        79.2,
+        79.03,
+        78.39
+      ]
+    },
+    {
+      "run": 5,
+      "mode": "cost",
+      "scene": "all",
+      "first": 430.084,
+      "load": 234.335,
+      "frames": 82,
+      "p50": 6.079,
+      "p95": 6.7,
+      "worst": 12.911,
+      "over10": 1,
+      "peak": 177.949,
+      "end": 177.949,
+      "timed": 26,
+      "writes": 26,
+      "max_lag": 2,
+      "cpu_draw": 0.314,
+      "cpu_draw_p95": 0.708,
+      "cpu_copy": 1.137,
+      "cpu_copy_p95": 1.331,
+      "gpu_draw": 0.04,
+      "gpu_draw_p95": 0.102,
+      "gpu_copy": 0.181,
+      "gpu_copy_p95": 0.291,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          5,
+          3072
+        ],
+        [
+          7,
+          5120
+        ]
+      ],
+      "active_frames": 39,
+      "active_p95": 9.798,
+      "active_max": 12.911,
+      "active_over10": 1,
+      "max_sent": 4.998,
+      "ready": 664.419,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        234.34
+      ]
+    },
+    {
+      "run": 5,
+      "mode": "present",
+      "scene": "all",
+      "first": 391.23,
+      "load": 272.694,
+      "frames": 82,
+      "p50": 6.083,
+      "p95": 6.493,
+      "worst": 12.945,
+      "over10": 2,
+      "peak": 177.945,
+      "end": 177.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          7,
+          1024
+        ],
+        [
+          9,
+          512
+        ],
+        [
+          11,
+          1536
+        ],
+        [
+          13,
+          2560
+        ],
+        [
+          19,
+          3584
+        ],
+        [
+          23,
+          4608
+        ],
+        [
+          25,
+          5120
+        ]
+      ],
+      "active_frames": 45,
+      "active_p95": 6.749,
+      "active_max": 12.945,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 663.925,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        272.69
+      ]
+    },
+    {
+      "run": 5,
+      "mode": "observe",
+      "scene": "all",
+      "first": 423.627,
+      "load": 347.843,
+      "frames": 83,
+      "p50": 6.1,
+      "p95": 6.523,
+      "worst": 14.257,
+      "over10": 2,
+      "peak": 177.949,
+      "end": 177.949,
+      "timed": 40,
+      "writes": 40,
+      "max_lag": 2,
+      "cpu_draw": 0.235,
+      "cpu_draw_p95": 0.421,
+      "cpu_copy": 0.935,
+      "cpu_copy_p95": 1.321,
+      "gpu_draw": 0.026,
+      "gpu_draw_p95": 0.102,
+      "gpu_copy": 0.132,
+      "gpu_copy_p95": 0.265,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          8,
+          1024
+        ],
+        [
+          9,
+          512
+        ],
+        [
+          17,
+          1536
+        ],
+        [
+          19,
+          2560
+        ],
+        [
+          21,
+          3584
+        ],
+        [
+          27,
+          4608
+        ],
+        [
+          31,
+          5120
+        ]
+      ],
+      "active_frames": 58,
+      "active_p95": 6.687,
+      "active_max": 14.257,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 771.47,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        347.84
+      ]
+    },
+    {
+      "run": 5,
+      "mode": "cost",
+      "scene": "rotate",
+      "first": 546.978,
+      "load": 103.276,
+      "frames": 338,
+      "p50": 6.078,
+      "p95": 6.359,
+      "worst": 13.237,
+      "over10": 2,
+      "peak": 114.949,
+      "end": 105.949,
+      "timed": 39,
+      "writes": 39,
+      "max_lag": 2,
+      "cpu_draw": 0.235,
+      "cpu_draw_p95": 0.817,
+      "cpu_copy": 1.188,
+      "cpu_copy_p95": 1.711,
+      "gpu_draw": 0.024,
+      "gpu_draw_p95": 0.244,
+      "gpu_copy": 0.195,
+      "gpu_copy_p95": 0.804,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          4,
+          3072
+        ],
+        [
+          6,
+          4096
+        ],
+        [
+          7,
+          3072
+        ],
+        [
+          9,
+          4096
+        ],
+        [
+          11,
+          5120
+        ],
+        [
+          169,
+          2560
+        ],
+        [
+          173,
+          4608
+        ],
+        [
+          177,
+          5120
+        ],
+        [
+          334,
+          2560
+        ],
+        [
+          336,
+          3584
+        ],
+        [
+          337,
+          4608
+        ],
+        [
+          338,
+          5120
+        ]
+      ],
+      "active_frames": 62,
+      "active_p95": 6.69,
+      "active_max": 13.237,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 650.254,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        103.28,
+        91.32,
+        85.33,
+        78.42
+      ]
+    },
+    {
+      "run": 5,
+      "mode": "present",
+      "scene": "rotate",
+      "first": 443.881,
+      "load": 149.789,
+      "frames": 339,
+      "p50": 6.076,
+      "p95": 6.371,
+      "worst": 13.047,
+      "over10": 2,
+      "peak": 114.945,
+      "end": 105.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          6,
+          3072
+        ],
+        [
+          7,
+          1536
+        ],
+        [
+          8,
+          768
+        ],
+        [
+          9,
+          512
+        ],
+        [
+          15,
+          1536
+        ],
+        [
+          17,
+          2560
+        ],
+        [
+          19,
+          3584
+        ],
+        [
+          21,
+          1792
+        ],
+        [
+          25,
+          2816
+        ],
+        [
+          169,
+          3840
+        ],
+        [
+          172,
+          4864
+        ],
+        [
+          176,
+          5120
+        ]
+      ],
+      "active_frames": 71,
+      "active_p95": 6.927,
+      "active_max": 13.047,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 593.67,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        149.79,
+        91.3,
+        91.42,
+        78.52
+      ]
+    },
+    {
+      "run": 5,
+      "mode": "observe",
+      "scene": "rotate",
+      "first": 453.696,
+      "load": 134.716,
+      "frames": 339,
+      "p50": 6.083,
+      "p95": 6.333,
+      "worst": 14.198,
+      "over10": 2,
+      "peak": 114.949,
+      "end": 105.949,
+      "timed": 44,
+      "writes": 44,
+      "max_lag": 2,
+      "cpu_draw": 0.199,
+      "cpu_draw_p95": 0.407,
+      "cpu_copy": 1.084,
+      "cpu_copy_p95": 1.571,
+      "gpu_draw": 0.023,
+      "gpu_draw_p95": 0.234,
+      "gpu_copy": 0.198,
+      "gpu_copy_p95": 0.804,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          8,
+          1024
+        ],
+        [
+          10,
+          512
+        ],
+        [
+          12,
+          1536
+        ],
+        [
+          14,
+          2560
+        ],
+        [
+          17,
+          3584
+        ],
+        [
+          20,
+          4608
+        ],
+        [
+          169,
+          5120
+        ]
+      ],
+      "active_frames": 75,
+      "active_p95": 6.871,
+      "active_max": 14.198,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 588.412,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        134.72,
+        97.46,
+        103.78,
+        96.42
+      ]
+    },
+    {
+      "run": 6,
+      "mode": "observe",
+      "scene": "all",
+      "first": 433.174,
+      "load": 283.798,
+      "frames": 82,
+      "p50": 6.068,
+      "p95": 6.631,
+      "worst": 13.138,
+      "over10": 2,
+      "peak": 177.949,
+      "end": 177.949,
+      "timed": 38,
+      "writes": 38,
+      "max_lag": 2,
+      "cpu_draw": 0.229,
+      "cpu_draw_p95": 0.465,
+      "cpu_copy": 1.065,
+      "cpu_copy_p95": 1.654,
+      "gpu_draw": 0.025,
+      "gpu_draw_p95": 0.071,
+      "gpu_copy": 0.156,
+      "gpu_copy_p95": 0.258,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          6,
+          1024
+        ],
+        [
+          7,
+          512
+        ],
+        [
+          15,
+          1536
+        ],
+        [
+          17,
+          2560
+        ],
+        [
+          19,
+          3584
+        ],
+        [
+          23,
+          4608
+        ],
+        [
+          25,
+          5120
+        ]
+      ],
+      "active_frames": 47,
+      "active_p95": 6.81,
+      "active_max": 13.138,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 716.973,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        283.8
+      ]
+    },
+    {
+      "run": 6,
+      "mode": "present",
+      "scene": "all",
+      "first": 385.716,
+      "load": 278.599,
+      "frames": 82,
+      "p50": 6.08,
+      "p95": 6.425,
+      "worst": 12.694,
+      "over10": 2,
+      "peak": 177.945,
+      "end": 177.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          6,
+          3072
+        ],
+        [
+          7,
+          1536
+        ],
+        [
+          8,
+          768
+        ],
+        [
+          9,
+          512
+        ],
+        [
+          15,
+          1536
+        ],
+        [
+          17,
+          2560
+        ],
+        [
+          19,
+          3584
+        ],
+        [
+          21,
+          4608
+        ],
+        [
+          23,
+          5120
+        ]
+      ],
+      "active_frames": 46,
+      "active_p95": 6.481,
+      "active_max": 12.694,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 664.315,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        278.6
+      ]
+    },
+    {
+      "run": 6,
+      "mode": "cost",
+      "scene": "all",
+      "first": 411.762,
+      "load": 239.18,
+      "frames": 81,
+      "p50": 6.073,
+      "p95": 6.822,
+      "worst": 12.085,
+      "over10": 2,
+      "peak": 177.949,
+      "end": 177.949,
+      "timed": 27,
+      "writes": 27,
+      "max_lag": 2,
+      "cpu_draw": 0.322,
+      "cpu_draw_p95": 0.722,
+      "cpu_copy": 1.147,
+      "cpu_copy_p95": 1.504,
+      "gpu_draw": 0.037,
+      "gpu_draw_p95": 0.072,
+      "gpu_copy": 0.173,
+      "gpu_copy_p95": 0.254,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          3,
+          3072
+        ],
+        [
+          5,
+          4096
+        ],
+        [
+          8,
+          5120
+        ]
+      ],
+      "active_frames": 39,
+      "active_p95": 11.259,
+      "active_max": 12.085,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 650.942,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        239.18
+      ]
+    },
+    {
+      "run": 6,
+      "mode": "observe",
+      "scene": "rotate",
+      "first": 415.073,
+      "load": 155.878,
+      "frames": 339,
+      "p50": 6.079,
+      "p95": 6.401,
+      "worst": 13.137,
+      "over10": 2,
+      "peak": 114.949,
+      "end": 105.949,
+      "timed": 49,
+      "writes": 49,
+      "max_lag": 2,
+      "cpu_draw": 0.19,
+      "cpu_draw_p95": 0.432,
+      "cpu_copy": 1.096,
+      "cpu_copy_p95": 1.564,
+      "gpu_draw": 0.024,
+      "gpu_draw_p95": 0.246,
+      "gpu_copy": 0.175,
+      "gpu_copy_p95": 0.804,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          5,
+          1024
+        ],
+        [
+          7,
+          512
+        ],
+        [
+          16,
+          1536
+        ],
+        [
+          19,
+          2560
+        ],
+        [
+          21,
+          3584
+        ],
+        [
+          26,
+          4608
+        ],
+        [
+          169,
+          5120
+        ]
+      ],
+      "active_frames": 77,
+      "active_p95": 6.903,
+      "active_max": 13.137,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 570.951,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        155.88,
+        91.39,
+        97.46,
+        102.53
+      ]
+    },
+    {
+      "run": 6,
+      "mode": "present",
+      "scene": "rotate",
+      "first": 419.411,
+      "load": 135.391,
+      "frames": 339,
+      "p50": 6.079,
+      "p95": 6.351,
+      "worst": 12.107,
+      "over10": 2,
+      "peak": 114.945,
+      "end": 105.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          5,
+          1024
+        ],
+        [
+          7,
+          512
+        ],
+        [
+          12,
+          1536
+        ],
+        [
+          16,
+          2560
+        ],
+        [
+          18,
+          3584
+        ],
+        [
+          20,
+          4608
+        ],
+        [
+          22,
+          5120
+        ]
+      ],
+      "active_frames": 72,
+      "active_p95": 6.742,
+      "active_max": 12.107,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 554.801,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        135.39,
+        103.52,
+        97.42,
+        78.38
+      ]
+    },
+    {
+      "run": 6,
+      "mode": "cost",
+      "scene": "rotate",
+      "first": 532.936,
+      "load": 103.907,
+      "frames": 338,
+      "p50": 6.074,
+      "p95": 6.365,
+      "worst": 12.407,
+      "over10": 2,
+      "peak": 114.949,
+      "end": 105.949,
+      "timed": 39,
+      "writes": 39,
+      "max_lag": 2,
+      "cpu_draw": 0.215,
+      "cpu_draw_p95": 0.692,
+      "cpu_copy": 1.174,
+      "cpu_copy_p95": 1.585,
+      "gpu_draw": 0.031,
+      "gpu_draw_p95": 0.307,
+      "gpu_copy": 0.257,
+      "gpu_copy_p95": 1.384,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          4,
+          3072
+        ],
+        [
+          6,
+          4096
+        ],
+        [
+          9,
+          5120
+        ],
+        [
+          13,
+          2560
+        ],
+        [
+          16,
+          3584
+        ],
+        [
+          17,
+          4608
+        ],
+        [
+          18,
+          5120
+        ],
+        [
+          335,
+          2560
+        ],
+        [
+          338,
+          3584
+        ],
+        [
+          339,
+          4608
+        ],
+        [
+          340,
+          5120
+        ]
+      ],
+      "active_frames": 63,
+      "active_p95": 6.669,
+      "active_max": 12.407,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 636.843,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        103.91,
+        79.3,
+        103.51,
+        78.48
+      ]
+    }
+  ]
+}

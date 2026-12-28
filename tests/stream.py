@@ -75,6 +75,7 @@ class StreamTest(unittest.TestCase):
             report = json.loads(path.read_text())
             samples = report["stream"]
             self.assertEqual(report["upload_limits"], [512 << 10] * len(samples))
+            self.assertEqual(report["cost_ms"], [])
             self.assertEqual(samples[-1][2:], [mask, rejected, 16380])
             self.assertLessEqual(max(s[0] for s in samples), 512 << 10)
             self.assertLessEqual(max(s[1] for s in samples), mib << 20)
@@ -85,7 +86,7 @@ class StreamTest(unittest.TestCase):
         src = self.work / "assets"
         generate(src, 1024)
         self.cli("build", ROOT / "examples/stream", "--assets", src, "--out", "dist")
-        for key in ("NEXPLAY_UPLOAD_KIB", "NEXPLAY_ADAPTIVE"):
+        for key in ("NEXPLAY_UPLOAD_KIB", "NEXPLAY_ADAPTIVE", "NEXPLAY_FEEDBACK"):
             self.env.pop(key, None)
         self.env.update(NEXPLAY_EAGER="0", NEXPLAY_HEIGHT="720", NEXPLAY_PROFILE_MS="0",
                         NEXPLAY_VRAM_MIB="128")
@@ -98,6 +99,15 @@ class StreamTest(unittest.TestCase):
         self.assertEqual(limits[0], 2 << 20)
         self.assertEqual(samples[-1][2:], [16380, 0, 16380])
         self.assertEqual(sum(s[0] for s in samples), 12*((4 << 20) + 12*32))
+        seen = set()
+        for frame, size, cpu_draw, cpu_copy, gpu_draw, gpu_copy, received in report["cost_ms"]:
+            self.assertNotIn(frame, seen)
+            seen.add(frame)
+            self.assertGreater(received, frame)
+            self.assertEqual(samples[frame][0], size)
+            self.assertGreaterEqual(min(cpu_draw, cpu_copy, gpu_draw, gpu_copy), 0)
+            if not size:
+                self.assertEqual((cpu_copy, gpu_copy), (0, 0))
         for sample, limit in zip(samples, limits):
             self.assertLessEqual(sample[0], limit)
             self.assertTrue(512 << 10 <= limit <= 5 << 20)
