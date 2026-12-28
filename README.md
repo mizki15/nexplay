@@ -2,6 +2,10 @@
 
 NEXPLAYは、外部のWebAssemblyパッケージを読み込み、ホスト側で3Dシーンを描画するランタイムです。Windows開発版では、HTTPSで取得したパッケージのEd25519署名を確認し、WasmをAppContainerの子プロセスで実行します。既存のゲームシーンはネイティブ版とブラウザ版を比較するベンチマークとして使います。
 
+## SDK と配信サーバー
+
+[開発者ガイド](sdk/README.md) では、Rust SDK の使い方、OBJ・PNG・WAV の対応形式、署名済みパッケージの配信手順を説明しています。ビルド後に `python examples/media/demo.py` を実行すると、一時的なローカル HTTPS サーバーと専用ライブラリで初回取得と差分更新を試せます。
+
 ## Windows ランチャー
 
 .NET 10 SDK がある環境では `./scripts/build.ps1` でランチャーもビルドします。実行には .NET 10 Desktop Runtime が必要です。

@@ -2,7 +2,7 @@
 
 ## 実行範囲
 
-Windows版ホストがWasmtimeでゲームロジックを実行し、受け取った命令を検証してwgpuで描画します。現在の描画プロファイル `builtin_cube_v1` は単位立方体とRGBパレットを使います。任意のシェーダー、外部モデル、PBRには未対応です。
+Windows版ホストがWasmtimeでゲストを実行し、命令を検証してwgpuで描画します。`builtin_cube_v1` は単位立方体とRGBパレットを使います。`media_v1` はOBJ、PNG、WAVを扱います。[SDKと配信サーバーのガイド](sdk/README.md) に対応形式と実行例があります。
 
 **配信者の公開鍵は、パッケージとは独立した信頼できる経路で入手してください。** HTTPS配信には `--key` を指定します。`--dev` は署名を検証しないため、自作のローカルファイルや自分で起動したループバックサーバーだけに使ってください。
 
@@ -18,7 +18,7 @@ $nx = "./target/release/nexplay.exe"
 ```
 
 - 入力フォルダーには [project.json](examples/benchmark/project.json)、[scene.json](examples/benchmark/scene.json)、game.wasm を置きます。game_id は小文字英数字とハイフンで構成した名前をドットで区切り、game_version はSemVerで指定します。
-- pack は配布用の2ファイルと、サイズ、SHA-256、実行条件を記録した manifest.json を生成します。シーンとマニフェストの上限は各256 KiB、Wasmは16 MiBです。パレットは1〜256色、各成分は0〜1です。
+- pack は必須の2ファイルと宣言した素材のほか、、サイズ、SHA-256、実行条件を記録した manifest.json を生成します。シーンとマニフェストの上限は各256 KiB、Wasmは16 MiBです。パレットは1〜256色、各成分は0〜1です。
 - validate は形式、整合性、Wasmのコンパイルと必須エクスポートの型を検証します。署名確認は行いません。ゲストコードの実行は run の段階で始まります。エラーが発生した場合は非ゼロで終了します。
 
 ## HTTPSで署名済みパッケージを配信する
@@ -42,7 +42,7 @@ openssl pkeyutl -sign -rawin -inkey "$keys/signing.pem" -in target/wave/manifest
 openssl pkeyutl -verify -rawin -pubin -keyform DER -inkey "$keys/publisher.der" -in target/wave/manifest.json -sigfile target/wave/manifest.sig
 ```
 
-検証が成功した場合だけ、manifest.json、manifest.sig、game.wasm、scene.json の4ファイルを同一のHTTPSディレクトリに配置します。署名対象はmanifest.jsonのバイト列そのものです。再整形や改行変換は避け、更新時はファイルを再パッケージ化して署名し直してください。
+検証が成功した場合だけ、manifest.json、manifest.sig、game.wasm、scene.json の4ファイルと宣言した素材を同一のHTTPSディレクトリに配置します。署名対象はmanifest.jsonのバイト列そのものです。再整形や改行変換は避け、更新時はファイルを再パッケージ化して署名し直してください。
 
 ### 利用者の手順
 
@@ -131,7 +131,7 @@ $id = Read-Host "登録ID"
 & $nx pack target/wave-source --out target/wave-next --chunks
 ```
 
-先に project.json の game_version を上げてください。256 KiB を超えるファイルは固定長のブロックに分割されます。署名するマニフェストに各ブロックの SHA-256 が順に入ります。通常の署名手順を行い、4ファイルに加えて生成された `chunks/` ディレクトリも配信してください。分割データはマニフェストより先に配置します。
+先に project.json の game_version を上げてください。256 KiB を超えるファイルは固定長のブロックに分割されます。署名するマニフェストに各ブロックの SHA-256 が順に入ります。通常の署名手順を行い、配布ファイルに加えて生成された `chunks/` ディレクトリも配信してください。分割データはマニフェストより先に配置します。
 
 クライアントは保存済みブロックを再検証し、不足分だけを `chunks/<SHA-256>` から取得します。最後にファイル全体も照合します。挿入で境界がずれた場合は転送量が増えます。ログの `asset_bytes` はマニフェスト、署名、HTTP ヘッダーを除いた取得データ量です。
 
@@ -221,7 +221,7 @@ Wasm32リトルエンディアン、非共有メモリ1個、最大値の宣言�
 | 10〜13 | 単位クォータニオンXYZW、f32 |
 | 14〜15 | マテリアル、予約値0 |
 
-操作1は新規作成で、非ゼロのID、メッシュ1、1始まりの色番号を指定します。操作2は既存IDの姿勢とスケールを更新し、メッシュと色番号を0にします。操作3は削除で、IDより後ろはすべて0です。操作4はカメラのワールド姿勢を設定し、ID、メッシュ、スケール、色番号を0にします。
+操作1は新規作成で、非ゼロのID、メッシュ1、1始まりの色番号を指定します。操作2は既存IDの姿勢とスケールを更新し、メッシュと色番号を0にします。操作3は削除で、IDより後ろはすべて0です。操作4はカメラのワールド姿勢を設定し、ID、メッシュ、スケール、色番号を0にします。操作5は音声再生で、音声ID 1を第2ワードに指定し、残りを0にします。sound.wavが宣言されていない場合や同じtickでの多重指定は拒否します。
 
 ## 再現テスト
 
