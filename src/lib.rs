@@ -80,6 +80,24 @@ impl Scene {
         timing: bool,
         output_height: u32,
     ) -> Self {
+        Self::with_memory(
+            instance,
+            surface,
+            height,
+            timing,
+            output_height,
+            MemoryHints::default(),
+        )
+        .await
+    }
+    pub async fn with_memory(
+        instance: &Instance,
+        surface: Option<&Surface<'_>>,
+        height: u32,
+        timing: bool,
+        output_height: u32,
+        memory_hints: MemoryHints,
+    ) -> Self {
         let size = resolution(height);
         let adapter = instance
             .request_adapter(&RequestAdapterOptions {
@@ -101,6 +119,7 @@ impl Scene {
             .request_device(
                 &DeviceDescriptor {
                     required_features,
+                    memory_hints,
                     ..Default::default()
                 },
                 None,

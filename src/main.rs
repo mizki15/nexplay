@@ -53,12 +53,17 @@ impl ApplicationHandler for App {
         }
         let i = instance();
         let surface = i.create_surface(window.clone()).unwrap();
-        let mut scene = pollster::block_on(Scene::create(
+        let mut scene = pollster::block_on(Scene::with_memory(
             &i,
             Some(&surface),
             self.height,
             false,
             out.height,
+            if self.runtime.is_some() {
+                wgpu::MemoryHints::MemoryUsage
+            } else {
+                Default::default()
+            },
         ));
         if let Some(r) = &self.runtime {
             window.set_title(&format!("NEXPLAY / {}", r.title));
