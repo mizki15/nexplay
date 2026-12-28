@@ -7,7 +7,7 @@ pub use cull::Path;
 mod display;
 mod explore;
 mod package_render;
-pub use package_render::TexturedMesh;
+pub use package_render::{TexturedMesh, Upload};
 mod player;
 pub mod protocol;
 mod replay;
