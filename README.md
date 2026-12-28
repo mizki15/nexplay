@@ -6,6 +6,8 @@ NEXPLAYは、外部のWebAssemblyパッケージを読み込み、ホスト側�
 
 `python sdk/nxp.py --help` から開発コマンドを確認できます。[glTF の取り込み、非同期読み込み、キャッシュ管理](sdk/STREAMING.md) と [約81 MiBの実画面ベンチマーク](benchmarks/README.md) を参照してください。
 
+[GPU 転送量と VRAM の設定](sdk/STREAMING.md#gpu-転送と解放) と [12モデルの一斉表示・切り替え時の比較](benchmarks/GPU.md) を公開しています。
+
 ## SDK と配信サーバー
 
 [開発者ガイド](sdk/README.md) では、Rust SDK の使い方、OBJ・PNG・WAV の対応形式、署名済みパッケージの配信手順を説明しています。ビルド後に `python examples/media/demo.py` を実行すると、一時的なローカル HTTPS サーバーと専用ライブラリで初回取得と差分更新を試せます。
