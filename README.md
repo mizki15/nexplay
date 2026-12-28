@@ -6,7 +6,7 @@ NEXPLAYは、外部のWebAssemblyパッケージを読み込み、ホスト側�
 
 `python sdk/nxp.py --help` から開発コマンドを確認できます。[glTF の取り込み、非同期読み込み、キャッシュ管理](sdk/STREAMING.md) と [約81 MiBの実画面ベンチマーク](benchmarks/README.md) を参照してください。
 
-[GPU 転送量と VRAM の設定](sdk/STREAMING.md#gpu-転送と解放) と [12モデルの一斉表示・切り替え時の比較](benchmarks/GPU.md) を公開しています。
+[GPU 転送量と VRAM の設定](sdk/STREAMING.md#gpu-転送と解放)、[12モデルの一斉表示・切り替え時の比較](benchmarks/GPU.md)、[適応型と固定転送の比較](benchmarks/ADAPTIVE.md) を公開しています。
 
 ## SDK と配信サーバー
 

@@ -1,0 +1,1508 @@
+{
+  "device": {
+    "adapter": "NVIDIA GeForce RTX 3060 Ti",
+    "backend": "Dx12",
+    "driver": "32.0.16.1088",
+    "timestamp_supported": true
+  },
+  "runs": [
+    {
+      "run": 1,
+      "mode": "fixed2",
+      "scene": "all",
+      "first": 674.799,
+      "load": 380.239,
+      "frames": 79,
+      "p50": 6.058,
+      "p95": 6.844,
+      "worst": 18.176,
+      "over10": 2,
+      "peak": 177.945,
+      "end": 177.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ]
+      ],
+      "active_frames": 60,
+      "active_p95": 6.844,
+      "active_max": 18.176,
+      "active_over10": 2,
+      "max_sent": 1.998,
+      "ready": 1055.038,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        380.24
+      ]
+    },
+    {
+      "run": 1,
+      "mode": "adaptive",
+      "scene": "all",
+      "first": 505.467,
+      "load": 348.897,
+      "frames": 82,
+      "p50": 6.107,
+      "p95": 6.628,
+      "worst": 11.345,
+      "over10": 1,
+      "peak": 177.945,
+      "end": 177.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          6,
+          1024
+        ],
+        [
+          7,
+          512
+        ],
+        [
+          11,
+          1536
+        ],
+        [
+          13,
+          2560
+        ],
+        [
+          15,
+          3584
+        ],
+        [
+          17,
+          4608
+        ],
+        [
+          26,
+          5120
+        ]
+      ],
+      "active_frames": 58,
+      "active_p95": 6.919,
+      "active_max": 11.345,
+      "active_over10": 1,
+      "max_sent": 4.998,
+      "ready": 854.364,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        348.9
+      ]
+    },
+    {
+      "run": 1,
+      "mode": "fixed5",
+      "scene": "all",
+      "first": 520.655,
+      "load": 312.138,
+      "frames": 81,
+      "p50": 6.138,
+      "p95": 6.42,
+      "worst": 16.024,
+      "over10": 2,
+      "peak": 177.945,
+      "end": 177.945,
+      "limits_kib": [
+        [
+          0,
+          5120
+        ]
+      ],
+      "active_frames": 51,
+      "active_p95": 6.522,
+      "active_max": 16.024,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 832.793,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        312.14
+      ]
+    },
+    {
+      "run": 1,
+      "mode": "fixed2",
+      "scene": "rotate",
+      "first": 533.974,
+      "load": 140.06,
+      "frames": 337,
+      "p50": 6.073,
+      "p95": 6.555,
+      "worst": 17.449,
+      "over10": 3,
+      "peak": 114.945,
+      "end": 105.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ]
+      ],
+      "active_frames": 93,
+      "active_p95": 7.194,
+      "active_max": 13.892,
+      "active_over10": 2,
+      "max_sent": 1.998,
+      "ready": 674.034,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        140.06,
+        139.6,
+        139.96,
+        133.41
+      ]
+    },
+    {
+      "run": 1,
+      "mode": "adaptive",
+      "scene": "rotate",
+      "first": 401.555,
+      "load": 145.139,
+      "frames": 338,
+      "p50": 6.072,
+      "p95": 6.366,
+      "worst": 12.773,
+      "over10": 2,
+      "peak": 114.945,
+      "end": 105.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          7,
+          1024
+        ],
+        [
+          9,
+          512
+        ],
+        [
+          16,
+          1536
+        ],
+        [
+          18,
+          2560
+        ],
+        [
+          20,
+          3584
+        ],
+        [
+          22,
+          4608
+        ],
+        [
+          24,
+          5120
+        ]
+      ],
+      "active_frames": 68,
+      "active_p95": 6.617,
+      "active_max": 12.773,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 546.694,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        145.14,
+        85.19,
+        84.91,
+        78.4
+      ]
+    },
+    {
+      "run": 1,
+      "mode": "fixed5",
+      "scene": "rotate",
+      "first": 497.666,
+      "load": 81.912,
+      "frames": 337,
+      "p50": 6.074,
+      "p95": 6.446,
+      "worst": 14.719,
+      "over10": 2,
+      "peak": 114.945,
+      "end": 105.945,
+      "limits_kib": [
+        [
+          0,
+          5120
+        ]
+      ],
+      "active_frames": 56,
+      "active_p95": 6.982,
+      "active_max": 14.719,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 579.578,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        81.91,
+        91.05,
+        78.79,
+        78.41
+      ]
+    },
+    {
+      "run": 2,
+      "mode": "fixed5",
+      "scene": "all",
+      "first": 409.006,
+      "load": 231.39,
+      "frames": 82,
+      "p50": 6.087,
+      "p95": 6.453,
+      "worst": 13.032,
+      "over10": 2,
+      "peak": 177.945,
+      "end": 177.945,
+      "limits_kib": [
+        [
+          0,
+          5120
+        ]
+      ],
+      "active_frames": 38,
+      "active_p95": 11.876,
+      "active_max": 13.032,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 640.396,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        231.39
+      ]
+    },
+    {
+      "run": 2,
+      "mode": "adaptive",
+      "scene": "all",
+      "first": 376.586,
+      "load": 277.03,
+      "frames": 82,
+      "p50": 6.079,
+      "p95": 6.434,
+      "worst": 11.941,
+      "over10": 2,
+      "peak": 177.945,
+      "end": 177.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          6,
+          1024
+        ],
+        [
+          7,
+          512
+        ],
+        [
+          14,
+          1536
+        ],
+        [
+          16,
+          2560
+        ],
+        [
+          18,
+          3584
+        ],
+        [
+          20,
+          4608
+        ],
+        [
+          22,
+          5120
+        ]
+      ],
+      "active_frames": 46,
+      "active_p95": 6.494,
+      "active_max": 11.941,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 653.616,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        277.03
+      ]
+    },
+    {
+      "run": 2,
+      "mode": "fixed2",
+      "scene": "all",
+      "first": 390.741,
+      "load": 375.821,
+      "frames": 82,
+      "p50": 6.048,
+      "p95": 6.617,
+      "worst": 12.633,
+      "over10": 2,
+      "peak": 177.945,
+      "end": 177.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ]
+      ],
+      "active_frames": 62,
+      "active_p95": 6.643,
+      "active_max": 12.633,
+      "active_over10": 2,
+      "max_sent": 1.998,
+      "ready": 766.562,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        375.82
+      ]
+    },
+    {
+      "run": 2,
+      "mode": "fixed5",
+      "scene": "rotate",
+      "first": 388.714,
+      "load": 81.974,
+      "frames": 339,
+      "p50": 6.079,
+      "p95": 6.302,
+      "worst": 13.102,
+      "over10": 2,
+      "peak": 114.945,
+      "end": 105.945,
+      "limits_kib": [
+        [
+          0,
+          5120
+        ]
+      ],
+      "active_frames": 56,
+      "active_p95": 6.878,
+      "active_max": 13.102,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 470.688,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        81.97,
+        79.23,
+        79.03,
+        78.5
+      ]
+    },
+    {
+      "run": 2,
+      "mode": "adaptive",
+      "scene": "rotate",
+      "first": 411.243,
+      "load": 125.4,
+      "frames": 339,
+      "p50": 6.075,
+      "p95": 6.307,
+      "worst": 12.569,
+      "over10": 2,
+      "peak": 114.945,
+      "end": 105.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          7,
+          1024
+        ],
+        [
+          8,
+          512
+        ],
+        [
+          12,
+          1536
+        ],
+        [
+          14,
+          2560
+        ],
+        [
+          16,
+          3584
+        ],
+        [
+          19,
+          4608
+        ],
+        [
+          21,
+          5120
+        ]
+      ],
+      "active_frames": 63,
+      "active_p95": 6.604,
+      "active_max": 12.569,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 536.643,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        125.4,
+        79.07,
+        79.15,
+        78.6
+      ]
+    },
+    {
+      "run": 2,
+      "mode": "fixed2",
+      "scene": "rotate",
+      "first": 499.854,
+      "load": 130.881,
+      "frames": 339,
+      "p50": 6.077,
+      "p95": 6.363,
+      "worst": 12.792,
+      "over10": 2,
+      "peak": 114.945,
+      "end": 105.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ]
+      ],
+      "active_frames": 91,
+      "active_p95": 6.503,
+      "active_max": 12.792,
+      "active_over10": 2,
+      "max_sent": 1.998,
+      "ready": 630.735,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        130.88,
+        133.87,
+        133.69,
+        133.2
+      ]
+    },
+    {
+      "run": 3,
+      "mode": "adaptive",
+      "scene": "all",
+      "first": 409.295,
+      "load": 293.397,
+      "frames": 82,
+      "p50": 6.066,
+      "p95": 6.48,
+      "worst": 12.002,
+      "over10": 2,
+      "peak": 177.945,
+      "end": 177.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          5,
+          1024
+        ],
+        [
+          6,
+          512
+        ],
+        [
+          16,
+          1536
+        ],
+        [
+          18,
+          2560
+        ],
+        [
+          20,
+          3584
+        ],
+        [
+          22,
+          4608
+        ],
+        [
+          24,
+          5120
+        ]
+      ],
+      "active_frames": 48,
+      "active_p95": 6.722,
+      "active_max": 12.002,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 702.691,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        293.4
+      ]
+    },
+    {
+      "run": 3,
+      "mode": "fixed5",
+      "scene": "all",
+      "first": 394.202,
+      "load": 230.648,
+      "frames": 82,
+      "p50": 6.082,
+      "p95": 6.445,
+      "worst": 13.39,
+      "over10": 2,
+      "peak": 177.945,
+      "end": 177.945,
+      "limits_kib": [
+        [
+          0,
+          5120
+        ]
+      ],
+      "active_frames": 38,
+      "active_p95": 13.044,
+      "active_max": 13.39,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 624.85,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        230.65
+      ]
+    },
+    {
+      "run": 3,
+      "mode": "fixed2",
+      "scene": "all",
+      "first": 373.479,
+      "load": 372.564,
+      "frames": 83,
+      "p50": 6.067,
+      "p95": 6.518,
+      "worst": 12.668,
+      "over10": 2,
+      "peak": 177.945,
+      "end": 177.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ]
+      ],
+      "active_frames": 62,
+      "active_p95": 6.576,
+      "active_max": 12.668,
+      "active_over10": 2,
+      "max_sent": 1.998,
+      "ready": 746.043,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        372.56
+      ]
+    },
+    {
+      "run": 3,
+      "mode": "adaptive",
+      "scene": "rotate",
+      "first": 395.037,
+      "load": 135.566,
+      "frames": 339,
+      "p50": 6.076,
+      "p95": 6.344,
+      "worst": 11.976,
+      "over10": 1,
+      "peak": 114.945,
+      "end": 105.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          6,
+          1024
+        ],
+        [
+          7,
+          512
+        ],
+        [
+          14,
+          1536
+        ],
+        [
+          16,
+          2560
+        ],
+        [
+          18,
+          3584
+        ],
+        [
+          21,
+          4608
+        ],
+        [
+          23,
+          5120
+        ]
+      ],
+      "active_frames": 64,
+      "active_p95": 6.982,
+      "active_max": 11.976,
+      "active_over10": 1,
+      "max_sent": 4.998,
+      "ready": 530.603,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        135.57,
+        79.35,
+        79.09,
+        78.46
+      ]
+    },
+    {
+      "run": 3,
+      "mode": "fixed5",
+      "scene": "rotate",
+      "first": 463.631,
+      "load": 84.42,
+      "frames": 338,
+      "p50": 6.08,
+      "p95": 6.318,
+      "worst": 12.943,
+      "over10": 2,
+      "peak": 114.945,
+      "end": 105.945,
+      "limits_kib": [
+        [
+          0,
+          5120
+        ]
+      ],
+      "active_frames": 57,
+      "active_p95": 6.909,
+      "active_max": 12.943,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 548.052,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        84.42,
+        79.09,
+        79.27,
+        84.48
+      ]
+    },
+    {
+      "run": 3,
+      "mode": "fixed2",
+      "scene": "rotate",
+      "first": 397.702,
+      "load": 135.562,
+      "frames": 341,
+      "p50": 6.078,
+      "p95": 6.39,
+      "worst": 12.541,
+      "over10": 2,
+      "peak": 114.945,
+      "end": 105.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ]
+      ],
+      "active_frames": 92,
+      "active_p95": 6.513,
+      "active_max": 12.541,
+      "active_over10": 2,
+      "max_sent": 1.998,
+      "ready": 533.264,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        135.56,
+        133.91,
+        133.86,
+        133.12
+      ]
+    },
+    {
+      "run": 4,
+      "mode": "fixed2",
+      "scene": "all",
+      "first": 430.904,
+      "load": 375.912,
+      "frames": 82,
+      "p50": 6.055,
+      "p95": 6.596,
+      "worst": 12.164,
+      "over10": 2,
+      "peak": 177.945,
+      "end": 177.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ]
+      ],
+      "active_frames": 62,
+      "active_p95": 6.597,
+      "active_max": 12.164,
+      "active_over10": 2,
+      "max_sent": 1.998,
+      "ready": 806.816,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        375.91
+      ]
+    },
+    {
+      "run": 4,
+      "mode": "fixed5",
+      "scene": "all",
+      "first": 492.113,
+      "load": 303.35,
+      "frames": 82,
+      "p50": 6.103,
+      "p95": 6.58,
+      "worst": 14.866,
+      "over10": 1,
+      "peak": 177.945,
+      "end": 177.945,
+      "limits_kib": [
+        [
+          0,
+          5120
+        ]
+      ],
+      "active_frames": 50,
+      "active_p95": 6.805,
+      "active_max": 14.866,
+      "active_over10": 1,
+      "max_sent": 4.998,
+      "ready": 795.463,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        303.35
+      ]
+    },
+    {
+      "run": 4,
+      "mode": "adaptive",
+      "scene": "all",
+      "first": 455.168,
+      "load": 329.472,
+      "frames": 82,
+      "p50": 6.093,
+      "p95": 6.41,
+      "worst": 13.457,
+      "over10": 2,
+      "peak": 177.945,
+      "end": 177.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          6,
+          1024
+        ],
+        [
+          7,
+          512
+        ],
+        [
+          15,
+          1536
+        ],
+        [
+          17,
+          2560
+        ],
+        [
+          19,
+          3584
+        ],
+        [
+          21,
+          4608
+        ],
+        [
+          23,
+          5120
+        ]
+      ],
+      "active_frames": 54,
+      "active_p95": 6.55,
+      "active_max": 13.457,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 784.64,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        329.47
+      ]
+    },
+    {
+      "run": 4,
+      "mode": "fixed2",
+      "scene": "rotate",
+      "first": 448.321,
+      "load": 135.73,
+      "frames": 339,
+      "p50": 6.074,
+      "p95": 6.477,
+      "worst": 10.834,
+      "over10": 2,
+      "peak": 114.945,
+      "end": 105.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ]
+      ],
+      "active_frames": 96,
+      "active_p95": 6.765,
+      "active_max": 10.834,
+      "active_over10": 2,
+      "max_sent": 1.998,
+      "ready": 584.051,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        135.73,
+        140.06,
+        152.16,
+        133.29
+      ]
+    },
+    {
+      "run": 4,
+      "mode": "fixed5",
+      "scene": "rotate",
+      "first": 401.419,
+      "load": 81.416,
+      "frames": 338,
+      "p50": 6.077,
+      "p95": 6.35,
+      "worst": 12.757,
+      "over10": 2,
+      "peak": 114.945,
+      "end": 105.945,
+      "limits_kib": [
+        [
+          0,
+          5120
+        ]
+      ],
+      "active_frames": 55,
+      "active_p95": 7.102,
+      "active_max": 12.757,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 482.835,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        81.42,
+        79.24,
+        79.23,
+        78.69
+      ]
+    },
+    {
+      "run": 4,
+      "mode": "adaptive",
+      "scene": "rotate",
+      "first": 458.313,
+      "load": 147.14,
+      "frames": 339,
+      "p50": 6.076,
+      "p95": 6.334,
+      "worst": 12.731,
+      "over10": 2,
+      "peak": 114.945,
+      "end": 105.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          6,
+          1024
+        ],
+        [
+          7,
+          512
+        ],
+        [
+          14,
+          1536
+        ],
+        [
+          16,
+          2560
+        ],
+        [
+          22,
+          3584
+        ],
+        [
+          24,
+          4608
+        ],
+        [
+          26,
+          5120
+        ]
+      ],
+      "active_frames": 67,
+      "active_p95": 6.845,
+      "active_max": 12.731,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 605.453,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        147.14,
+        79.3,
+        79.05,
+        78.5
+      ]
+    },
+    {
+      "run": 5,
+      "mode": "fixed5",
+      "scene": "all",
+      "first": 399.295,
+      "load": 228.697,
+      "frames": 82,
+      "p50": 6.076,
+      "p95": 6.397,
+      "worst": 12.822,
+      "over10": 2,
+      "peak": 177.945,
+      "end": 177.945,
+      "limits_kib": [
+        [
+          0,
+          5120
+        ]
+      ],
+      "active_frames": 38,
+      "active_p95": 11.896,
+      "active_max": 12.822,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 627.992,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        228.7
+      ]
+    },
+    {
+      "run": 5,
+      "mode": "fixed2",
+      "scene": "all",
+      "first": 389.346,
+      "load": 369.198,
+      "frames": 82,
+      "p50": 6.066,
+      "p95": 6.478,
+      "worst": 12.051,
+      "over10": 2,
+      "peak": 177.945,
+      "end": 177.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ]
+      ],
+      "active_frames": 61,
+      "active_p95": 6.483,
+      "active_max": 12.051,
+      "active_over10": 2,
+      "max_sent": 1.998,
+      "ready": 758.544,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        369.2
+      ]
+    },
+    {
+      "run": 5,
+      "mode": "adaptive",
+      "scene": "all",
+      "first": 378.079,
+      "load": 262.062,
+      "frames": 82,
+      "p50": 6.083,
+      "p95": 6.409,
+      "worst": 12.775,
+      "over10": 2,
+      "peak": 177.945,
+      "end": 177.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          6,
+          3072
+        ],
+        [
+          7,
+          1536
+        ],
+        [
+          8,
+          768
+        ],
+        [
+          9,
+          512
+        ],
+        [
+          11,
+          1536
+        ],
+        [
+          13,
+          2560
+        ],
+        [
+          15,
+          3584
+        ],
+        [
+          17,
+          4608
+        ],
+        [
+          19,
+          5120
+        ]
+      ],
+      "active_frames": 43,
+      "active_p95": 6.415,
+      "active_max": 12.775,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 640.141,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        262.06
+      ]
+    },
+    {
+      "run": 5,
+      "mode": "fixed5",
+      "scene": "rotate",
+      "first": 461.24,
+      "load": 87.584,
+      "frames": 339,
+      "p50": 6.081,
+      "p95": 6.317,
+      "worst": 12.334,
+      "over10": 1,
+      "peak": 114.945,
+      "end": 105.945,
+      "limits_kib": [
+        [
+          0,
+          5120
+        ]
+      ],
+      "active_frames": 57,
+      "active_p95": 6.986,
+      "active_max": 12.334,
+      "active_over10": 1,
+      "max_sent": 4.998,
+      "ready": 548.824,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        87.58,
+        79.15,
+        79.28,
+        78.4
+      ]
+    },
+    {
+      "run": 5,
+      "mode": "fixed2",
+      "scene": "rotate",
+      "first": 411.661,
+      "load": 132.312,
+      "frames": 339,
+      "p50": 6.08,
+      "p95": 6.367,
+      "worst": 12.603,
+      "over10": 2,
+      "peak": 114.945,
+      "end": 105.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ]
+      ],
+      "active_frames": 91,
+      "active_p95": 6.571,
+      "active_max": 12.603,
+      "active_over10": 2,
+      "max_sent": 1.998,
+      "ready": 543.973,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        132.31,
+        133.81,
+        133.84,
+        133.02
+      ]
+    },
+    {
+      "run": 5,
+      "mode": "adaptive",
+      "scene": "rotate",
+      "first": 397.362,
+      "load": 116.178,
+      "frames": 338,
+      "p50": 6.078,
+      "p95": 6.357,
+      "worst": 12.589,
+      "over10": 2,
+      "peak": 114.945,
+      "end": 105.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          7,
+          1024
+        ],
+        [
+          11,
+          2048
+        ],
+        [
+          13,
+          3072
+        ],
+        [
+          15,
+          4096
+        ],
+        [
+          17,
+          5120
+        ]
+      ],
+      "active_frames": 61,
+      "active_p95": 6.928,
+      "active_max": 12.589,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 513.54,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        116.18,
+        79.14,
+        79.17,
+        78.56
+      ]
+    },
+    {
+      "run": 6,
+      "mode": "adaptive",
+      "scene": "all",
+      "first": 402.103,
+      "load": 241.684,
+      "frames": 82,
+      "p50": 6.069,
+      "p95": 6.381,
+      "worst": 13.08,
+      "over10": 2,
+      "peak": 177.945,
+      "end": 177.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          8,
+          3072
+        ],
+        [
+          16,
+          4096
+        ],
+        [
+          18,
+          5120
+        ]
+      ],
+      "active_frames": 40,
+      "active_p95": 6.503,
+      "active_max": 13.08,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 643.787,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        241.68
+      ]
+    },
+    {
+      "run": 6,
+      "mode": "fixed2",
+      "scene": "all",
+      "first": 464.531,
+      "load": 373.672,
+      "frames": 82,
+      "p50": 6.067,
+      "p95": 6.441,
+      "worst": 12.61,
+      "over10": 2,
+      "peak": 177.945,
+      "end": 177.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ]
+      ],
+      "active_frames": 62,
+      "active_p95": 6.441,
+      "active_max": 12.61,
+      "active_over10": 2,
+      "max_sent": 1.998,
+      "ready": 838.202,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        373.67
+      ]
+    },
+    {
+      "run": 6,
+      "mode": "fixed5",
+      "scene": "all",
+      "first": 385.685,
+      "load": 226.753,
+      "frames": 83,
+      "p50": 6.08,
+      "p95": 6.381,
+      "worst": 12.889,
+      "over10": 2,
+      "peak": 177.945,
+      "end": 177.945,
+      "limits_kib": [
+        [
+          0,
+          5120
+        ]
+      ],
+      "active_frames": 38,
+      "active_p95": 11.997,
+      "active_max": 12.889,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 612.437,
+      "asset_peak": 108.026,
+      "uploaded": 108.004,
+      "delays": [
+        226.75
+      ]
+    },
+    {
+      "run": 6,
+      "mode": "adaptive",
+      "scene": "rotate",
+      "first": 446.577,
+      "load": 139.997,
+      "frames": 338,
+      "p50": 6.077,
+      "p95": 6.325,
+      "worst": 13.396,
+      "over10": 2,
+      "peak": 114.945,
+      "end": 105.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ],
+        [
+          6,
+          3072
+        ],
+        [
+          7,
+          1536
+        ],
+        [
+          8,
+          768
+        ],
+        [
+          9,
+          512
+        ],
+        [
+          15,
+          1536
+        ],
+        [
+          17,
+          2560
+        ],
+        [
+          19,
+          3584
+        ],
+        [
+          21,
+          4608
+        ],
+        [
+          23,
+          5120
+        ]
+      ],
+      "active_frames": 65,
+      "active_p95": 6.426,
+      "active_max": 13.396,
+      "active_over10": 2,
+      "max_sent": 4.998,
+      "ready": 586.573,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        140.0,
+        79.25,
+        79.06,
+        78.41
+      ]
+    },
+    {
+      "run": 6,
+      "mode": "fixed2",
+      "scene": "rotate",
+      "first": 577.972,
+      "load": 129.658,
+      "frames": 339,
+      "p50": 6.075,
+      "p95": 6.391,
+      "worst": 12.583,
+      "over10": 2,
+      "peak": 114.945,
+      "end": 105.945,
+      "limits_kib": [
+        [
+          0,
+          2048
+        ]
+      ],
+      "active_frames": 92,
+      "active_p95": 6.542,
+      "active_max": 12.583,
+      "active_over10": 2,
+      "max_sent": 1.998,
+      "ready": 707.63,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        129.66,
+        133.87,
+        134.01,
+        139.3
+      ]
+    },
+    {
+      "run": 6,
+      "mode": "fixed5",
+      "scene": "rotate",
+      "first": 477.772,
+      "load": 106.248,
+      "frames": 339,
+      "p50": 6.08,
+      "p95": 6.329,
+      "worst": 14.105,
+      "over10": 1,
+      "peak": 114.945,
+      "end": 105.945,
+      "limits_kib": [
+        [
+          0,
+          5120
+        ]
+      ],
+      "active_frames": 64,
+      "active_p95": 6.605,
+      "active_max": 14.105,
+      "active_over10": 1,
+      "max_sent": 4.998,
+      "ready": 584.02,
+      "asset_peak": 45.011,
+      "uploaded": 144.006,
+      "delays": [
+        106.25,
+        79.02,
+        91.38,
+        90.58
+      ]
+    }
+  ]
+}
