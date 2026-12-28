@@ -8,6 +8,7 @@ mod library;
 mod media;
 mod package;
 mod probe;
+mod residency;
 mod secure;
 mod stream;
 mod trust;
@@ -26,7 +27,9 @@ pub struct Session {
     media: media::Media,
     next: u32,
     credit: f64,
-    loader: stream::Loader,
+    loader: Option<stream::Loader>,
+    pool: Option<residency::Pool>,
+    samples: Vec<[usize; 5]>,
     profile: Option<std::path::PathBuf>,
     start: std::time::Instant,
     first: Option<f64>,
@@ -35,22 +38,24 @@ pub struct Session {
     meter: vram::Meter,
     minimum_ms: f64,
     pending_sound: Option<u32>,
-    eager: bool,
 }
 impl Session {
     pub fn presented(&mut self) -> Result<bool> {
         let ms = self.start.elapsed().as_secs_f64() * 1000.;
         self.first.get_or_insert(ms);
-        if self.loader.left == 0 {
+        if self.pool.as_ref().is_none_or(|p| p.ready) {
             self.ready.get_or_insert(ms);
         }
         if let Some(path) = &self.profile {
             self.frames.push(ms);
+            if let Some(pool) = &self.pool {
+                self.samples.push(pool.stats);
+            }
             if let Some(v) = self.meter.sample() {
                 self.meter.samples.push(v);
             }
             if self.ready.is_some_and(|t| ms >= t + 1200.) && ms >= self.minimum_ms {
-                let result = serde_json::json!({"first_ms":self.first,"ready_ms":self.ready,"presents_ms":self.frames,"local_usage_budget":self.meter.samples});
+                let result = serde_json::json!({"first_ms":self.first,"ready_ms":self.ready,"presents_ms":self.frames,"local_usage_budget":self.meter.samples,"stream":self.samples});
                 use std::io::Write;
                 std::fs::File::create_new(path)?.write_all(result.to_string().as_bytes())?;
                 return Ok(true);
@@ -64,8 +69,8 @@ impl Session {
                 .init(scene.info()["adapter"].as_str().unwrap_or(""));
         }
         let mut uploaded = false;
-        if self.first.is_some() || self.eager {
-            while let Some(resource) = self.loader.receive(self.eager)? {
+        if let Some(mut loader) = self.loader.take() {
+            while let Some(resource) = loader.receive(true)? {
                 match resource {
                     stream::Resource::Mesh(id, mesh) => {
                         scene.upload_mesh(id, &mesh);
@@ -79,21 +84,17 @@ impl Session {
                         }
                     }
                 }
-                if !self.eager {
-                    break;
-                }
             }
         }
         self.credit += dt.min(0.1) * 60.;
-        if self.credit < 1. && !uploaded {
-            return Ok(());
-        }
+        let stepped = self.credit >= 1.;
         while self.credit >= 1. {
             self.guest
                 .step(self.next, keys)
                 .with_context(|| format!("tick {}", self.next))?;
             if self.guest.world.audio_requested {
                 let id = self.guest.world.audio_id;
+                self.pending_sound = None;
                 if id > 1 && !self.media.clips.contains_key(&id) {
                     self.pending_sound = Some(id);
                 } else {
@@ -102,6 +103,17 @@ impl Session {
             }
             self.next = self.next.wrapping_add(1);
             self.credit -= 1.;
+        }
+        if let Some(pool) = &mut self.pool {
+            uploaded |= pool.frame(
+                scene,
+                &self.guest.world,
+                &mut self.media,
+                &mut self.pending_sound,
+            )?;
+        }
+        if !stepped && !uploaded {
+            return Ok(());
         }
         scene.package_frame(
             &self.guest.world,
@@ -186,10 +198,11 @@ pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
         ["--ticks", n, "--capture", path] => (Some(n.parse::<u32>()?), Some(path)),
         _ => anyhow::bail!("expected --ticks N [--capture FILE]"),
     };
-    let mut loader = package.plan.start()?;
+
     let mut guest = package.worker;
     guest.start()?;
     if let Some(n) = ticks {
+        let mut loader = package.plan.start()?;
         ensure!(n > 0, "ticks must be positive");
         let mut hash = Sha256::new();
         let start = std::time::Instant::now();
@@ -225,7 +238,15 @@ pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
         }
         return Ok(None);
     }
+    let (loader, pool) =
+        if std::env::var_os("NEXPLAY_EAGER").as_deref() == Some(std::ffi::OsStr::new("1")) {
+            (Some(package.plan.start()?), None)
+        } else {
+            (None, Some(residency::Pool::new(package.plan.demand()?)))
+        };
     Ok(Some(Session {
+        pool,
+        samples: vec![],
         _cache: lock,
         loader,
         profile,
@@ -239,7 +260,7 @@ pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
             .and_then(|s| s.parse::<u32>().ok())
             .unwrap_or_default() as f64,
         pending_sound: None,
-        eager: std::env::var_os("NEXPLAY_EAGER").as_deref() == Some(std::ffi::OsStr::new("1")),
+
         title: format!("[{trust}] {}", package.title),
         materials: package.materials,
         media: package.media,

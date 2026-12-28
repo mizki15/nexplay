@@ -82,6 +82,36 @@ impl Plan {
             self.source = Some(Box::new(f));
         }
     }
+    pub fn demand(self) -> Result<Demand> {
+        let (jobs, requests) = mpsc::sync_channel::<Key>(1);
+        let (tx, rx) = mpsc::sync_channel(1);
+        if !self.items.is_empty() {
+            let get = self.source.context("no asset provider")?;
+            std::thread::Builder::new()
+                .name("nxp-demand".into())
+                .spawn(move || {
+                    while let Ok(key) = requests.recv() {
+                        let result = self
+                            .items
+                            .iter()
+                            .find(|a| Key::from_asset(a) == key)
+                            .context("undeclared asset")
+                            .and_then(|a| {
+                                get(a)
+                                    .and_then(|bytes| decode(a, bytes))
+                                    .with_context(|| a.path.clone())
+                            });
+                        if tx.send(result).is_err() {
+                            break;
+                        }
+                    }
+                })?;
+        }
+        Ok(Demand {
+            jobs,
+            loader: Loader { rx, left: 0 },
+        })
+    }
     pub fn start(self) -> Result<Loader> {
         let (tx, rx) = mpsc::sync_channel(1);
         let left = self.items.len();
@@ -143,5 +173,39 @@ impl Loader {
         };
         self.left -= 1;
         Ok(Some(result?))
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Key {
+    Mesh(u32),
+    Clip(u32),
+}
+impl Key {
+    fn from_asset(a: &Asset) -> Self {
+        let (id, kind, _) = spec(&a.path).unwrap();
+        if kind == "glb" {
+            Self::Mesh(id)
+        } else {
+            Self::Clip(id)
+        }
+    }
+}
+pub struct Demand {
+    jobs: mpsc::SyncSender<Key>,
+    loader: Loader,
+}
+impl Demand {
+    pub fn request(&mut self, key: Key) -> Result<()> {
+        ensure!(self.loader.left == 0, "busy asset worker");
+        self.jobs.try_send(key).context("asset request failed")?;
+        self.loader.left = 1;
+        Ok(())
+    }
+    pub fn poll(&mut self) -> Result<Option<Resource>> {
+        self.loader.receive(false)
+    }
+    pub fn busy(&self) -> bool {
+        self.loader.left != 0
     }
 }
