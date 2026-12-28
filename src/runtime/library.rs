@@ -29,7 +29,7 @@ struct State {
 }
 impl Release {
     fn restore(&self, b: &Binding) -> Result<Package> {
-        delivery::restore(&self.hash, |raw, _| {
+        let p = delivery::restore(&self.hash, |raw, _| {
             secure::verify(&b.der, raw, &self.signature)?;
             let m: Manifest = serde_json::from_slice(raw)?;
             ensure!(
@@ -37,7 +37,9 @@ impl Release {
                 "invalid local release metadata"
             );
             Ok(())
-        })
+        })?;
+        p.plan.check_cached()?;
+        Ok(p)
     }
 }
 fn state(path: &Path) -> Result<Option<State>> {
@@ -182,6 +184,25 @@ pub fn launch(id: &str) -> Result<Package> {
 pub fn installed(id: &str) -> Result<Package> {
     Entry::open(id)?.installed()
 }
+pub(super) fn pins() -> Result<Vec<String>> {
+    let dir = trust::root()?.join("library");
+    let mut hashes = vec![];
+    if dir.try_exists()? {
+        for item in fs::read_dir(dir)? {
+            let item = item?;
+            if !valid_hash(&item.file_name().to_string_lossy()) {
+                continue;
+            }
+            if let Some(s) = state(&item.path())? {
+                hashes.push(s.current.hash);
+                if let Some(old) = s.previous {
+                    hashes.push(old.hash);
+                }
+            }
+        }
+    }
+    Ok(hashes)
+}
 fn list() -> Result<()> {
     let root = trust::root()?;
     let dir = root.join("links");
@@ -209,7 +230,7 @@ fn list() -> Result<()> {
 pub fn manage(args: &[&str]) -> Result<()> {
     match args {
         ["list"] => list(),
-        ["update", id] => Entry::open(id)?.update().map(drop),
+        ["update", id] => Entry::open(id)?.update()?.plan.verify(),
         ["rollback", id] => Entry::open(id)?.rollback().map(drop),
         _ => anyhow::bail!("library list | library update ID | library rollback ID"),
     }

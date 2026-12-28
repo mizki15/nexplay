@@ -103,6 +103,18 @@ impl Plan {
         }
         Ok(Loader { rx, left })
     }
+    pub fn check_cached(&self) -> Result<()> {
+        if let Some(get) = &self.source {
+            for a in &self.items {
+                let bytes = get(a)?;
+                ensure!(
+                    bytes.len() == a.size_bytes && digest(&bytes) == a.sha256,
+                    "corrupt cached asset"
+                );
+            }
+        }
+        Ok(())
+    }
     pub fn verify(&mut self) -> Result<()> {
         let mut loader = std::mem::take(self).start()?;
         while loader.left != 0 {

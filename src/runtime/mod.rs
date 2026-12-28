@@ -1,3 +1,4 @@
+mod cache;
 #[cfg(windows)]
 mod container;
 mod delivery;
@@ -18,6 +19,7 @@ pub use worker::serve;
 
 pub struct Session {
     pub title: String,
+    _cache: Option<std::fs::File>,
     guest: worker::Worker,
     materials: Vec<[f32; 3]>,
     media: media::Media,
@@ -30,6 +32,7 @@ pub struct Session {
     ready: Option<f64>,
     frames: Vec<f64>,
     pending_sound: Option<u32>,
+    eager: bool,
 }
 impl Session {
     pub fn presented(&mut self) -> Result<bool> {
@@ -50,10 +53,14 @@ impl Session {
         Ok(false)
     }
     pub fn advance(&mut self, dt: f64, keys: u32, scene: &mut nexplay::Scene) -> Result<()> {
-        if self.first.is_some() {
-            if let Some(resource) = self.loader.receive(false)? {
+        let mut uploaded = false;
+        if self.first.is_some() || self.eager {
+            while let Some(resource) = self.loader.receive(self.eager)? {
                 match resource {
-                    stream::Resource::Mesh(id, mesh) => scene.upload_mesh(id, &mesh),
+                    stream::Resource::Mesh(id, mesh) => {
+                        scene.upload_mesh(id, &mesh);
+                        uploaded = true;
+                    }
                     stream::Resource::Clip(id, wav) => {
                         self.media.clips.insert(id, wav);
                         if self.pending_sound == Some(id) {
@@ -62,10 +69,13 @@ impl Session {
                         }
                     }
                 }
+                if !self.eager {
+                    break;
+                }
             }
         }
         self.credit += dt.min(0.1) * 60.;
-        if self.credit < 1. {
+        if self.credit < 1. && !uploaded {
             return Ok(());
         }
         while self.credit >= 1. {
@@ -94,6 +104,9 @@ impl Session {
 pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
     let start = std::time::Instant::now();
     let args = args.iter().map(String::as_str).collect::<Vec<_>>();
+    let lock = matches!(args.first(), Some(&"run" | &"open" | &"library"))
+        .then(|| cache::guard(false))
+        .transpose()?;
     let (package, opts, trust) = match args.as_slice() {
         ["open", link] => {
             let id = link
@@ -107,6 +120,10 @@ pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
             return Ok(None);
         }
         ["run", "--registered", id, opts @ ..] => (library::launch(id)?, opts, "signed"),
+        ["cache", rest @ ..] => {
+            cache::manage(rest)?;
+            return Ok(None);
+        }
         ["library", rest @ ..] => {
             library::manage(rest)?;
             return Ok(None);
@@ -199,6 +216,7 @@ pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
         return Ok(None);
     }
     Ok(Some(Session {
+        _cache: lock,
         loader,
         profile,
         start,
@@ -206,6 +224,7 @@ pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
         ready: None,
         frames: vec![],
         pending_sound: None,
+        eager: std::env::var_os("NEXPLAY_EAGER").as_deref() == Some(std::ffi::OsStr::new("1")),
         title: format!("[{trust}] {}", package.title),
         materials: package.materials,
         media: package.media,

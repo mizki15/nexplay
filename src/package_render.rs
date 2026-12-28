@@ -14,13 +14,21 @@ pub(super) struct Batch {
     data: Vec<[f32; 20]>,
 }
 impl Batch {
-    fn new(d: &Device, q: &Queue, model: Option<&TexturedMesh>, capacity: usize) -> Self {
-        let shader = d.create_shader_module(if model.is_some() {
-            include_wgsl!("mesh.wgsl")
-        } else {
-            include_wgsl!("package.wgsl")
+    fn new(
+        d: &Device,
+        q: &Queue,
+        model: Option<&TexturedMesh>,
+        capacity: usize,
+        reuse: Option<RenderPipeline>,
+    ) -> Self {
+        let pipeline = reuse.unwrap_or_else(|| {
+            let shader = d.create_shader_module(if model.is_some() {
+                include_wgsl!("mesh.wgsl")
+            } else {
+                include_wgsl!("package.wgsl")
+            });
+            render_pipeline(d, &shader, "vs")
         });
-        let pipeline = render_pipeline(d, &shader, "vs");
         let buffer = d.create_buffer(&BufferDescriptor {
             label: Some("NXP instances"),
             size: capacity as u64 * 80,
@@ -106,6 +114,7 @@ impl Scene {
                 &self.queue,
                 Some(model),
                 protocol::STREAM_ENTITIES,
+                self.streamed.values().next().map(|v| v.pipeline.clone()),
             ),
         );
     }
@@ -116,7 +125,17 @@ impl Scene {
         model: Option<&TexturedMesh>,
     ) {
         let p = self.package.get_or_insert_with(|| {
-            Batch::new(&self.device, &self.queue, model, protocol::MAX_ENTITIES)
+            Batch::new(
+                &self.device,
+                &self.queue,
+                model,
+                if world.mesh_mask == 0 {
+                    protocol::MAX_ENTITIES
+                } else {
+                    protocol::STREAM_ENTITIES
+                },
+                None,
+            )
         });
         let view = world.camera.map_or_else(
             || Mat4::look_at_rh(Vec3::new(9., 8., 12.), Vec3::Y, Vec3::Y),

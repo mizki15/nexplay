@@ -221,7 +221,7 @@ fn main() {
     }
     let runtime = if matches!(
         mode.as_deref(),
-        Some("pack" | "validate" | "run" | "library" | "open" | "keys" | "sandbox-check")
+        Some("pack" | "validate" | "run" | "cache" | "library" | "open" | "keys" | "sandbox-check")
     ) {
         match runtime::cli(&std::env::args().skip(1).collect::<Vec<_>>(), height) {
             Ok(None) => return,

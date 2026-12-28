@@ -129,6 +129,47 @@ pub fn online(url: &str) -> Result<Package> {
         Origin::parse(&url)?.get(name, size)
     })
 }
+fn touch(path: &Path) {
+    if let Ok(file) = fs::File::options().write(true).open(path) {
+        let _ = file.set_modified(std::time::SystemTime::now());
+    }
+}
+fn fetch(
+    root: &Path,
+    get: &impl Fn(&str, usize) -> Result<Vec<u8>>,
+    name: &str,
+    size: usize,
+    chunks: &[String],
+    downloaded: &mut usize,
+) -> Result<Vec<u8>> {
+    Ok(if chunks.is_empty() {
+        *downloaded += size;
+        get(name, size)?
+    } else {
+        let mut full = Vec::with_capacity(size);
+        for hash in chunks {
+            let len = (size - full.len()).min(package::CHUNK);
+            let part = root.join("chunks").join(hash);
+            let bytes = if let Some(cached) = read(&part, len)
+                .ok()
+                .filter(|bytes| bytes.len() == len && digest(bytes) == *hash)
+            {
+                cached
+            } else {
+                let bytes = get(&format!("chunks/{hash}"), len)?;
+                ensure!(
+                    bytes.len() == len && digest(&bytes) == *hash,
+                    "corrupt chunk"
+                );
+                *downloaded += len;
+                put(&part, &bytes)?;
+                bytes
+            };
+            full.extend(bytes);
+        }
+        full
+    })
+}
 pub(super) fn cache(
     raw: &[u8],
     sig: Option<&[u8]>,
@@ -146,36 +187,11 @@ pub(super) fn cache(
         if let Ok(data) = read(&path, size) {
             if data.len() == size && digest(&data) == key {
                 hits += 1;
+                touch(&path);
                 return Ok(data);
             }
         }
-        let data = if chunks.is_empty() {
-            downloaded += size;
-            get(name, size)?
-        } else {
-            let mut full = Vec::with_capacity(size);
-            for hash in chunks {
-                let len = (size - full.len()).min(package::CHUNK);
-                let part = root.join("chunks").join(hash);
-                let bytes = if let Some(cached) = read(&part, len)
-                    .ok()
-                    .filter(|bytes| bytes.len() == len && digest(bytes) == *hash)
-                {
-                    cached
-                } else {
-                    let bytes = get(&format!("chunks/{hash}"), len)?;
-                    ensure!(
-                        bytes.len() == len && digest(&bytes) == *hash,
-                        "corrupt chunk"
-                    );
-                    downloaded += len;
-                    put(&part, &bytes)?;
-                    bytes
-                };
-                full.extend(bytes);
-            }
-            full
-        };
+        let data = fetch(&root, &get, name, size, chunks, &mut downloaded)?;
         pending.push((path, data.clone()));
         Ok(data)
     })?;
@@ -191,37 +207,11 @@ pub(super) fn cache(
         let path = root.join("objects").join(&a.sha256);
         if let Ok(data) = read(&path, a.size_bytes) {
             if data.len() == a.size_bytes && digest(&data) == a.sha256 {
-                if let Ok(f) = fs::File::options().write(true).open(&path) {
-                    let _ = f.set_modified(std::time::SystemTime::now());
-                }
+                touch(&path);
                 return Ok(data);
             }
         }
-        let data = if a.chunks.is_empty() {
-            get(&a.path, a.size_bytes)?
-        } else {
-            let mut full = Vec::with_capacity(a.size_bytes);
-            for hash in &a.chunks {
-                let len = (a.size_bytes - full.len()).min(package::CHUNK);
-                let part = root.join("chunks").join(hash);
-                let data = if let Some(data) = read(&part, len)
-                    .ok()
-                    .filter(|v| v.len() == len && digest(v) == *hash)
-                {
-                    data
-                } else {
-                    let v = get(&format!("chunks/{hash}"), len)?;
-                    ensure!(
-                        v.len() == len && digest(&v) == *hash,
-                        "corrupt streamed chunk"
-                    );
-                    put(&part, &v)?;
-                    v
-                };
-                full.extend(data);
-            }
-            full
-        };
+        let data = fetch(&root, &get, &a.path, a.size_bytes, &a.chunks, &mut 0)?;
         ensure!(
             data.len() == a.size_bytes && digest(&data) == a.sha256,
             "corrupt asset"
