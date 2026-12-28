@@ -11,6 +11,7 @@ mod probe;
 mod secure;
 mod stream;
 mod trust;
+mod vram;
 mod worker;
 use anyhow::{ensure, Context, Result};
 use sha2::{Digest, Sha256};
@@ -31,6 +32,8 @@ pub struct Session {
     first: Option<f64>,
     ready: Option<f64>,
     frames: Vec<f64>,
+    meter: vram::Meter,
+    minimum_ms: f64,
     pending_sound: Option<u32>,
     eager: bool,
 }
@@ -43,8 +46,11 @@ impl Session {
         }
         if let Some(path) = &self.profile {
             self.frames.push(ms);
-            if self.ready.is_some_and(|t| ms >= t + 1200.) {
-                let result = serde_json::json!({"first_ms":self.first,"ready_ms":self.ready,"presents_ms":self.frames});
+            if let Some(v) = self.meter.sample() {
+                self.meter.samples.push(v);
+            }
+            if self.ready.is_some_and(|t| ms >= t + 1200.) && ms >= self.minimum_ms {
+                let result = serde_json::json!({"first_ms":self.first,"ready_ms":self.ready,"presents_ms":self.frames,"local_usage_budget":self.meter.samples});
                 use std::io::Write;
                 std::fs::File::create_new(path)?.write_all(result.to_string().as_bytes())?;
                 return Ok(true);
@@ -53,6 +59,10 @@ impl Session {
         Ok(false)
     }
     pub fn advance(&mut self, dt: f64, keys: u32, scene: &mut nexplay::Scene) -> Result<()> {
+        if self.first.is_none() && self.frames.is_empty() {
+            self.meter
+                .init(scene.info()["adapter"].as_str().unwrap_or(""));
+        }
         let mut uploaded = false;
         if self.first.is_some() || self.eager {
             while let Some(resource) = self.loader.receive(self.eager)? {
@@ -223,6 +233,11 @@ pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
         first: None,
         ready: None,
         frames: vec![],
+        meter: Default::default(),
+        minimum_ms: std::env::var("NEXPLAY_PROFILE_MS")
+            .ok()
+            .and_then(|s| s.parse::<u32>().ok())
+            .unwrap_or_default() as f64,
         pending_sound: None,
         eager: std::env::var_os("NEXPLAY_EAGER").as_deref() == Some(std::ffi::OsStr::new("1")),
         title: format!("[{trust}] {}", package.title),
