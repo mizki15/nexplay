@@ -6,14 +6,19 @@ use std::{fs, io::Read, path::Path};
 
 pub const MANIFEST: usize = 256 * 1024;
 pub const CHUNK: usize = 256 * 1024;
-const ASSETS: [(&str, &str, usize); 2] = [
+const ASSETS: [(&str, &str, usize); 5] = [
     ("game.wasm", "wasm", 16 << 20),
     ("scene.json", "scene", 256 << 10),
+    ("model.obj", "model", 8 << 20),
+    ("texture.png", "texture", 8 << 20),
+    ("sound.wav", "audio", 2 << 20),
 ];
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Project {
+    #[serde(default)]
+    assets: Vec<String>,
     pub game_id: String,
     pub game_version: Version,
     pub title: String,
@@ -48,7 +53,7 @@ pub(super) struct Manifest {
     render_profile: String,
     required_gpu_features: Vec<String>,
     permissions: Vec<String>,
-    files: [Asset; 2],
+    files: Vec<Asset>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -57,6 +62,7 @@ struct Scene {
 }
 
 pub struct Package {
+    pub media: super::media::Media,
     pub title: String,
     pub materials: Vec<[f32; 3]>,
     pub worker: super::worker::Worker,
@@ -82,11 +88,14 @@ pub fn load(
     ensure!(manifest.len() <= MANIFEST, "manifest too large");
     let m: Manifest = serde_json::from_slice(manifest).context("manifest.json")?;
     ensure!(
-        m.schema_version == 1 && m.abi_version == 1 && m.min_runtime <= version(),
+        matches!(m.schema_version, 1 | 2) && m.abi_version == 1 && m.min_runtime <= version(),
         "unsupported runtime or ABI"
     );
     ensure!(
-        m.render_profile == "builtin_cube_v1"
+        ((m.schema_version == 1 && m.render_profile == "builtin_cube_v1" && m.files.len() == 2)
+            || (m.schema_version == 2
+                && m.render_profile == "media_v1"
+                && (3..=5).contains(&m.files.len())))
             && m.required_gpu_features.is_empty()
             && m.permissions.is_empty(),
         "unsupported profile, features or permissions"
@@ -110,13 +119,22 @@ pub fn load(
                     .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')),
         "invalid game_id"
     );
-    let mut data = [vec![], vec![]];
-    for (slot, (path, kind, max)) in data.iter_mut().zip(ASSETS) {
-        let a = m
-            .files
+    let names = m.files.iter().map(|a| a.path.as_str()).collect::<Vec<_>>();
+    ensure!(
+        names.contains(&"game.wasm")
+            && names.contains(&"scene.json")
+            && names.contains(&"model.obj") == names.contains(&"texture.png"),
+        "missing required file"
+    );
+    let mut data: [Vec<u8>; 5] = Default::default();
+    for a in &m.files {
+        let i = ASSETS
             .iter()
-            .find(|a| a.path == path)
-            .context("missing required file")?;
+            .position(|v| v.0 == a.path)
+            .context("unknown asset")?;
+        let (path, kind, max) = ASSETS[i];
+        let slot = &mut data[i];
+        ensure!(slot.is_empty(), "duplicate asset");
         ensure!(
             a.kind == kind
                 && a.startup
@@ -150,12 +168,22 @@ pub fn load(
                 .all(|v| (0.0..=1.0).contains(v)),
         "invalid palette"
     );
+    let model = (!data[2].is_empty())
+        .then(|| super::media::mesh(&data[2], &data[3]))
+        .transpose()?;
+    let sound = (!data[4].is_empty())
+        .then(|| super::media::wav(std::mem::take(&mut data[4])))
+        .transpose()?;
+    let mut worker =
+        super::worker::Worker::compile(std::mem::take(&mut data[0]), scene.materials.len())?;
+    if let Some(mesh) = &model {
+        worker.max_entities = worker.max_entities.min(3_600_000 / mesh.vertices.len());
+    }
+    worker.sound = sound.is_some();
     Ok(Package {
         title: m.title,
-        worker: super::worker::Worker::compile(
-            std::mem::take(&mut data[0]),
-            scene.materials.len(),
-        )?,
+        media: super::media::Media::new(model, sound),
+        worker,
         materials: scene.materials,
     })
 }
@@ -172,24 +200,33 @@ pub fn local(path: &Path) -> Result<Package> {
 }
 pub fn pack(src: &Path, out: &Path, chunked: bool) -> Result<()> {
     let project: Project = serde_json::from_slice(&read(&src.join("project.json"), MANIFEST)?)?;
-    let mut data = [vec![], vec![]];
-    for (slot, (path, _, max)) in data.iter_mut().zip(ASSETS) {
-        *slot = read(&src.join(path), max)?;
+    let mut data: [Vec<u8>; 5] = Default::default();
+    let media = !project.assets.is_empty();
+    let mut files = vec![];
+    for (i, (path, _, max)) in ASSETS.into_iter().enumerate() {
+        if i >= 2 && !project.assets.iter().any(|s| s == path) {
+            continue;
+        }
+        data[i] = read(&src.join(path), max)?;
+        files.push(Asset {
+            path: ASSETS[i].0.into(),
+            kind: ASSETS[i].1.into(),
+            size_bytes: data[i].len(),
+            sha256: digest(&data[i]),
+            startup: true,
+            chunks: if chunked && data[i].len() > CHUNK {
+                data[i].chunks(CHUNK).map(digest).collect()
+            } else {
+                vec![]
+            },
+        });
     }
-    let files = std::array::from_fn(|i| Asset {
-        path: ASSETS[i].0.into(),
-        kind: ASSETS[i].1.into(),
-        size_bytes: data[i].len(),
-        sha256: digest(&data[i]),
-        startup: true,
-        chunks: if chunked && data[i].len() > CHUNK {
-            data[i].chunks(CHUNK).map(digest).collect()
-        } else {
-            vec![]
-        },
-    });
+    ensure!(
+        files.len() == 2 + project.assets.len(),
+        "unexpected or duplicate project asset"
+    );
     let raw = serde_json::to_vec_pretty(&Manifest {
-        schema_version: 1,
+        schema_version: if media { 2 } else { 1 },
         game_id: project.game_id,
         game_version: project.game_version,
         title: project.title,
@@ -199,16 +236,19 @@ pub fn pack(src: &Path, out: &Path, chunked: bool) -> Result<()> {
             wasm: ASSETS[0].0.into(),
             scene: ASSETS[1].0.into(),
         },
-        render_profile: "builtin_cube_v1".into(),
+        render_profile: if media { "media_v1" } else { "builtin_cube_v1" }.into(),
         required_gpu_features: vec![],
         permissions: vec![],
         files,
     })?;
     load(&raw, |name, _, _, _| {
-        Ok(data[usize::from(name == ASSETS[1].0)].clone())
+        Ok(data[ASSETS.iter().position(|v| v.0 == name).unwrap()].clone())
     })?;
     fs::create_dir(out).context("choose a new output directory under an existing parent")?;
     for ((path, _, _), bytes) in ASSETS.into_iter().zip(data) {
+        if bytes.is_empty() {
+            continue;
+        }
         if chunked && bytes.len() > CHUNK {
             let dir = out.join("chunks");
             fs::create_dir_all(&dir)?;

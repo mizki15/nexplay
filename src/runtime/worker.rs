@@ -100,6 +100,8 @@ pub struct Worker {
     recv: Receiver<Result<Vec<u8>>>,
     pub world: World,
     materials: usize,
+    pub sound: bool,
+    pub max_entities: usize,
 }
 impl Drop for Worker {
     fn drop(&mut self) {
@@ -139,6 +141,8 @@ impl Worker {
             recv,
             world: World::default(),
             materials,
+            sound: false,
+            max_entities: nexplay::protocol::MAX_ENTITIES,
             #[cfg(windows)]
             _job: job,
         };
@@ -192,7 +196,7 @@ impl Worker {
     pub fn step(&mut self, t: u32, buttons: u32) -> Result<Vec<u8>> {
         let data = self.exchange([t.to_le_bytes(), buttons.to_le_bytes()].concat(), 2)?;
         self.world
-            .apply(&data, self.materials)
+            .apply_with_assets(&data, self.materials, self.sound, self.max_entities)
             .map_err(anyhow::Error::msg)?;
         Ok(data)
     }

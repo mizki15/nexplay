@@ -3,6 +3,7 @@ mod container;
 mod delivery;
 mod guest;
 mod library;
+mod media;
 mod package;
 mod probe;
 mod secure;
@@ -17,6 +18,7 @@ pub struct Session {
     pub title: String,
     guest: worker::Worker,
     materials: Vec<[f32; 3]>,
+    media: media::Media,
     next: u32,
     credit: f64,
 }
@@ -30,10 +32,17 @@ impl Session {
             self.guest
                 .step(self.next, keys)
                 .with_context(|| format!("tick {}", self.next))?;
+            if self.guest.world.audio_requested {
+                self.media.play();
+            }
             self.next = self.next.wrapping_add(1);
             self.credit -= 1.;
         }
-        scene.package_frame(&self.guest.world, &self.materials);
+        scene.package_frame(
+            &self.guest.world,
+            &self.materials,
+            self.media.model.as_ref(),
+        );
         Ok(())
     }
 }
@@ -115,7 +124,11 @@ pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
         if let Some(path) = capture {
             let mut scene =
                 pollster::block_on(nexplay::Scene::at(&nexplay::instance(), None, height));
-            scene.package_frame(&guest.world, &package.materials);
+            scene.package_frame(
+                &guest.world,
+                &package.materials,
+                package.media.model.as_ref(),
+            );
             let pixels = pollster::block_on(scene.capture(0));
             use std::io::Write;
             std::fs::File::create_new(path)?.write_all(&pixels)?;
@@ -126,6 +139,7 @@ pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
     Ok(Some(Session {
         title: format!("[{trust}] {}", package.title),
         materials: package.materials,
+        media: package.media,
         guest,
         next: 0,
         credit: 1.,

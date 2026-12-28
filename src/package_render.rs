@@ -1,14 +1,25 @@
 use super::*;
+pub struct TexturedMesh {
+    pub vertices: Vec<[f32; 8]>,
+    pub width: u32,
+    pub height: u32,
+    pub rgba: Vec<u8>,
+}
 pub(super) struct Batch {
     pub pipeline: RenderPipeline,
     pub group: BindGroup,
     pub count: u32,
+    pub vertices: u32,
     buffer: Buffer,
     data: Vec<[f32; 20]>,
 }
 impl Batch {
-    fn new(d: &Device) -> Self {
-        let shader = d.create_shader_module(include_wgsl!("package.wgsl"));
+    fn new(d: &Device, q: &Queue, model: Option<&TexturedMesh>) -> Self {
+        let shader = d.create_shader_module(if model.is_some() {
+            include_wgsl!("mesh.wgsl")
+        } else {
+            include_wgsl!("package.wgsl")
+        });
         let pipeline = render_pipeline(d, &shader, "vs");
         let buffer = d.create_buffer(&BufferDescriptor {
             label: Some("NXP instances"),
@@ -16,26 +27,86 @@ impl Batch {
             usage: BufferUsages::STORAGE | BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        let mut entries = vec![BindGroupEntry {
+            binding: 0,
+            resource: buffer.as_entire_binding(),
+        }];
+        let (corners, view, sampler);
+        if let Some(mesh) = model {
+            corners = d.create_buffer_init(&util::BufferInitDescriptor {
+                label: Some("OBJ corners"),
+                contents: bytemuck::cast_slice(&mesh.vertices),
+                usage: BufferUsages::STORAGE,
+            });
+            let size = Extent3d {
+                width: mesh.width,
+                height: mesh.height,
+                depth_or_array_layers: 1,
+            };
+            let tex = texture(
+                d,
+                size,
+                TextureFormat::Rgba8Unorm,
+                TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+            );
+            q.write_texture(
+                tex.as_image_copy(),
+                &mesh.rgba,
+                TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(mesh.width * 4),
+                    rows_per_image: None,
+                },
+                size,
+            );
+            view = tex.create_view(&Default::default());
+            sampler = d.create_sampler(&SamplerDescriptor {
+                mag_filter: FilterMode::Linear,
+                min_filter: FilterMode::Linear,
+                address_mode_u: AddressMode::Repeat,
+                address_mode_v: AddressMode::Repeat,
+                ..Default::default()
+            });
+            entries.extend([
+                BindGroupEntry {
+                    binding: 1,
+                    resource: corners.as_entire_binding(),
+                },
+                BindGroupEntry {
+                    binding: 2,
+                    resource: BindingResource::TextureView(&view),
+                },
+                BindGroupEntry {
+                    binding: 3,
+                    resource: BindingResource::Sampler(&sampler),
+                },
+            ]);
+        }
         let group = d.create_bind_group(&BindGroupDescriptor {
             label: None,
             layout: &pipeline.get_bind_group_layout(0),
-            entries: &[BindGroupEntry {
-                binding: 0,
-                resource: buffer.as_entire_binding(),
-            }],
+            entries: &entries,
         });
         Self {
             pipeline,
             buffer,
             group,
             count: 0,
+            vertices: model.map_or(0, |m| m.vertices.len() as u32),
             data: vec![],
         }
     }
 }
 impl Scene {
-    pub fn package_frame(&mut self, world: &protocol::World, palette: &[[f32; 3]]) {
-        let p = self.package.get_or_insert_with(|| Batch::new(&self.device));
+    pub fn package_frame(
+        &mut self,
+        world: &protocol::World,
+        palette: &[[f32; 3]],
+        model: Option<&TexturedMesh>,
+    ) {
+        let p = self
+            .package
+            .get_or_insert_with(|| Batch::new(&self.device, &self.queue, model));
         let view = world.camera.map_or_else(
             || Mat4::look_at_rh(Vec3::new(9., 8., 12.), Vec3::Y, Vec3::Y),
             |pose| pose.inverse(),

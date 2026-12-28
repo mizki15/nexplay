@@ -7,6 +7,7 @@ pub use cull::Path;
 mod display;
 mod explore;
 mod package_render;
+pub use package_render::TexturedMesh;
 mod player;
 pub mod protocol;
 mod replay;
@@ -230,7 +231,11 @@ impl Scene {
             pass.set_index_buffer(self.indices.slice(..), IndexFormat::Uint16);
             let start = (self.load.objects > 100).then(web_time::Instant::now);
             if let Some(p) = &self.package {
-                pass.draw_indexed(0..36, 0, 0..p.count);
+                if p.vertices == 0 {
+                    pass.draw_indexed(0..36, 0, 0..p.count);
+                } else {
+                    pass.draw(0..p.vertices, 0..p.count);
+                }
             } else if let Some(c) = &self.culling {
                 c.draw(&mut pass)
             } else {

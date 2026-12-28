@@ -134,9 +134,11 @@ pub(super) fn cache(
     let root = root()?;
     let hash = digest(raw);
     let mut hits = 0;
+    let mut total = 0;
     let mut pending = vec![];
     let mut downloaded = 0;
     let p = package::load(raw, |name, size, key, chunks| {
+        total += 1;
         let path = root.join("objects").join(key);
         if let Ok(data) = read(&path, size) {
             if data.len() == size && digest(&data) == key {
@@ -181,7 +183,7 @@ pub(super) fn cache(
         put(&root.join("signatures").join(&hash), sig)?;
     }
     put(&root.join("manifests").join(&hash), raw)?;
-    println!("manifest_sha256={hash} cache_hits={hits}/2 asset_bytes={downloaded}");
+    println!("manifest_sha256={hash} cache_hits={hits}/{total} asset_bytes={downloaded}");
     Ok(p)
 }
 pub fn offline(hash: &str) -> Result<Package> {

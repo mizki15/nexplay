@@ -14,6 +14,7 @@ pub struct Entity {
 #[derive(Default)]
 pub struct World {
     entities: BTreeMap<u32, Entity>,
+    pub audio_requested: bool,
     pub camera: Option<Mat4>,
 }
 
@@ -35,6 +36,16 @@ impl World {
 
     // Mesh 1 is the built-in cube. Materials are one-based scene palette indices.
     pub fn apply(&mut self, bytes: &[u8], materials: usize) -> Result<(), &'static str> {
+        self.apply_with_assets(bytes, materials, false, MAX_ENTITIES)
+    }
+    pub fn apply_with_assets(
+        &mut self,
+        bytes: &[u8],
+        materials: usize,
+        sound: bool,
+        max_entities: usize,
+    ) -> Result<(), &'static str> {
+        let mut audio = false;
         if !(8..=MAX_BYTES).contains(&bytes.len()) {
             return Err("invalid command buffer size");
         }
@@ -50,6 +61,13 @@ impl World {
                 u32::from_le_bytes(record[i * 4..i * 4 + 4].try_into().unwrap())
             });
             let [op, id, mesh, flags, ..] = words;
+            if op == 5 {
+                if !sound || audio || id != 1 || words[2..].iter().any(|v| *v != 0) {
+                    return Err("invalid audio request");
+                }
+                audio = true;
+                continue;
+            }
             if flags != 0 || words[15] != 0 || (id == 0) != (op == 4) {
                 return Err("invalid flags or entity id");
             }
@@ -97,7 +115,7 @@ impl World {
                     && material as usize <= materials =>
                 {
                     count += 1;
-                    if count > MAX_ENTITIES {
+                    if count > max_entities {
                         return Err("entity budget exceeded");
                     }
                     material
@@ -121,6 +139,7 @@ impl World {
             }
         }
         self.camera = camera;
+        self.audio_requested = audio;
         Ok(())
     }
 }
@@ -128,6 +147,28 @@ impl World {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn signed_asset_commands_are_atomic() {
+        let mut world = World::default();
+        let mut sound = [0; 16];
+        sound[0] = 5;
+        sound[1] = 1;
+        assert!(world.apply(&batch(&[sound]), 1).is_err());
+        assert!(world
+            .apply_with_assets(&batch(&[sound, sound]), 1, true, 1)
+            .is_err());
+        assert!(!world.audio_requested);
+        assert!(world
+            .apply_with_assets(&batch(&[cmd(1, 1), cmd(1, 2)]), 1, true, 1)
+            .is_err());
+        assert_eq!(world.instances().len(), 0);
+        world
+            .apply_with_assets(&batch(&[sound]), 1, true, 1)
+            .unwrap();
+        assert!(world.audio_requested);
+        world.apply_with_assets(&batch(&[]), 1, true, 1).unwrap();
+        assert!(!world.audio_requested);
+    }
     fn cmd(op: u32, id: u32) -> [u32; 16] {
         let mut w = [0; 16];
         w[0] = op;
