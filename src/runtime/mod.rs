@@ -6,6 +6,7 @@ mod glb;
 mod guest;
 mod library;
 mod media;
+mod pacing;
 mod package;
 mod probe;
 mod residency;
@@ -30,6 +31,7 @@ pub struct Session {
     loader: Option<stream::Loader>,
     pool: Option<residency::Pool>,
     samples: Vec<[usize; 5]>,
+    limits: Vec<usize>,
     profile: Option<std::path::PathBuf>,
     start: std::time::Instant,
     first: Option<f64>,
@@ -43,6 +45,12 @@ impl Session {
     pub fn presented(&mut self) -> Result<bool> {
         let ms = self.start.elapsed().as_secs_f64() * 1000.;
         self.first.get_or_insert(ms);
+        if let Some(pool) = &mut self.pool {
+            if self.profile.is_some() {
+                self.limits.push(pool.pacing.limit);
+            }
+            pool.pacing.presented(ms, pool.stats[0]);
+        }
         if self.pool.as_ref().is_none_or(|p| p.ready) {
             self.ready.get_or_insert(ms);
         }
@@ -55,7 +63,7 @@ impl Session {
                 self.meter.samples.push(v);
             }
             if self.ready.is_some_and(|t| ms >= t + 1200.) && ms >= self.minimum_ms {
-                let result = serde_json::json!({"first_ms":self.first,"ready_ms":self.ready,"presents_ms":self.frames,"local_usage_budget":self.meter.samples,"stream":self.samples});
+                let result = serde_json::json!({"first_ms":self.first,"ready_ms":self.ready,"presents_ms":self.frames,"local_usage_budget":self.meter.samples,"stream":self.samples,"upload_limits":self.limits});
                 use std::io::Write;
                 std::fs::File::create_new(path)?.write_all(result.to_string().as_bytes())?;
                 return Ok(true);
@@ -247,6 +255,7 @@ pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
     Ok(Some(Session {
         pool,
         samples: vec![],
+        limits: vec![],
         _cache: lock,
         loader,
         profile,
