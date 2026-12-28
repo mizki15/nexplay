@@ -1,4 +1,4 @@
-"""Compare real presents of two Windows NEXPLAY binaries using identical local GLBs."""
+"""Compare present intervals using identical local GLBs on Windows."""
 import argparse
 import json
 import math
@@ -14,10 +14,11 @@ MIB = 1 << 20
 
 def measure(host, manifest, profile, rotate, mode):
     budget = 48 if rotate else 128
-    kib = 65536 if mode == "burst" else 2048
+    kib = {"burst": 65536, "fixed5": 5120, "adaptive": 5120}.get(mode, 2048)
     env = dict(os.environ, NEXPLAY_HEIGHT="720", NEXPLAY_PROFILE_MS="4800" if rotate else "0",
                NEXPLAY_VRAM_MIB=str(budget), NEXPLAY_UPLOAD_KIB=str(kib),
-               NEXPLAY_IDLE_FRAMES="30", NEXPLAY_EAGER="0")
+               NEXPLAY_IDLE_FRAMES="30", NEXPLAY_EAGER="0",
+               NEXPLAY_ADAPTIVE="1" if mode == "adaptive" else "0")
     run = subprocess.run([host, "run", "--manifest", manifest, "--dev", "--profile", profile],
                          env=env, timeout=30, stdout=subprocess.PIPE, text=True, check=True)
     device = json.loads(run.stdout.strip().splitlines()[-1])
@@ -46,21 +47,55 @@ def measure(host, manifest, profile, rotate, mode):
         changes = [i for i,s in enumerate(samples) if not i or samples[i-1][4] != s[4]]
         assert [samples[i][4] for i in changes] == targets
         delays = []
+        loading = []
         for i,j in zip(changes, changes[1:]+[len(samples)]):
             mask = samples[i][4]
             done = next(k for k in range(i,j) if samples[k][2] & mask == mask)
+            loading.extend(stamps[k]-stamps[k-1] for k in range(max(1,i),done+1))
             delays.append(round(stamps[done]-stamps[i], 2))
             assert samples[j-1][2] == mask
+        if mode in ("fixed2", "fixed5", "adaptive"):
+            limits = data["upload_limits"]
+            assert len(limits) == len(stamps)
+            assert all(s[0] <= cap <= kib*1024 for s,cap in zip(samples,limits))
+            assert sum(s[0] for s in samples) == (16 if rotate else 12)*(9*MIB + 12*32)
+            if mode != "adaptive":
+                assert set(limits) == {kib*1024}
+            changes = [[i,cap//1024] for i,cap in enumerate(limits) if not i or limits[i-1]!=cap]
+            row.update(limits_kib=changes, active_frames=len(loading),
+                       active_p95=sorted(loading)[math.ceil(len(loading)*.95)-1],
+                       active_max=max(loading), active_over10=sum(t>10 for t in loading),
+                       max_sent=max(s[0] for s in samples)/MIB,
+                       ready=stamps[0]+ready)
         row.update(asset_peak=max(s[1] for s in samples)/MIB,
                    uploaded=sum(s[0] for s in samples)/MIB, delays=delays)
     return device, {k: round(v, 3) if isinstance(v,float) else v for k,v in row.items()}
+
+
+def summarize(rows):
+    """Keep each trial equally weighted even if it loaded in fewer presents."""
+    result = {}
+    for scene, mode in sorted({(r["scene"], r["mode"]) for r in rows}):
+        trials = [r for r in rows if (r["scene"], r["mode"]) == (scene, mode)]
+        keys = ["first", "ready", "load", "p50", "p95", "worst", "active_p95",
+                "active_max", "peak", "asset_peak", "end"]
+        stats = {k: round(median(r[k] for r in trials), 4) for k in keys}
+        if scene == "rotate":
+            stats["switch"] = median(median(r["delays"][1:]) for r in trials)
+        for k in ("frames", "over10", "active_frames", "active_over10"):
+            stats[k] = sum(r[k] for r in trials)
+        result[f"{scene}-{mode}"] = stats
+    return result
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--runs", type=int, default=5)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--adaptive", action="store_true", help="compare fixed and adaptive on one build")
     args = parser.parse_args()
+    if args.runs < 1:
+        parser.error("--runs must be positive")
     rows = []
     device = None
     with tempfile.TemporaryDirectory(dir=ROOT/"target") as tmp:
@@ -68,6 +103,10 @@ def main():
             for rotate in (False, True):
                 modes = ["before", "after"] if rotate else ["before", "burst", "after"]
                 manifest = ROOT/"target"/("rotate-dist" if rotate else "load-dist")/"manifest.json"
+                if args.adaptive:
+                    modes = ["fixed2", "adaptive", "fixed5"]
+                    shift = (i//2)%3
+                    modes = modes[shift:] + modes[:shift]
                 for mode in (modes if i%2 == 0 else reversed(modes)):
                     host = ROOT/"target"/("nxp-before.exe" if mode == "before" else "release/nexplay.exe")
                     gpu, row = measure(host, manifest, Path(tmp)/f"{len(rows)}.json", rotate, mode)
@@ -76,6 +115,8 @@ def main():
                     rows.append(dict(run=i+1, **row))
                     print(rows[-1], flush=True)
                     args.output.write_text(json.dumps(dict(device=device, runs=rows), indent=2)+"\n")
+    if args.adaptive:
+        print(json.dumps(summarize(rows), indent=2))
 
 
 if __name__ == "__main__":
