@@ -7,6 +7,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import wave
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
@@ -38,6 +39,27 @@ class StreamTest(unittest.TestCase):
         self.cli("init","project")
         self.cli("build","project","--out","dist")
         self.assertIn("entities=1",self.cli("run","--manifest","dist/manifest.json","--dev","--ticks","3"))
+
+    def test_sound_slots(self):
+        self.cli("init","audio")
+        folder=self.work/"audio"
+        guest=folder/"guest.rs"
+        guest.write_text(guest.read_text().replace("if tick==0 {out.cube",
+            "if tick==0{out.sound(2);}else if tick==1{out.sound(3);} if tick==0 {out.cube"))
+        for asset in ("sound-2.wav","sound-3.wav"):
+            with wave.open(str(folder/asset),"wb") as f:
+                f.setparams((1,2,8000,0,"NONE","PCM"))
+                f.writeframes(bytes(1600))
+        project=folder/"project.json"
+        settings=json.loads(project.read_bytes())
+        settings["assets"]=["sound-2.wav","sound-3.wav"]
+        project.write_text(json.dumps(settings))
+        self.cli("build","audio","--out","audio-ok")
+        self.assertIn("entities=1",self.cli("run","--manifest","audio-ok/manifest.json","--dev","--ticks","2"))
+        settings["assets"].pop()
+        project.write_text(json.dumps(settings))
+        self.cli("build","audio","--out","undeclared")
+        self.cli("run","--manifest","undeclared/manifest.json","--dev","--ticks","2",fails=True)
 
     def test_stream_cache(self):
         certificates(self.work)

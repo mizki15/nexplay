@@ -1,0 +1,265 @@
+{
+  "edge": 1536,
+  "assets": 12,
+  "glb_bytes": 84971920,
+  "runs": [
+    {
+      "first_ms": 604.73,
+      "ready_ms": 6818.09,
+      "peak_mib": 209.61,
+      "host_mib": 191.34,
+      "worker_mib": 18.28,
+      "loading": {
+        "n": 1023,
+        "p50": 6.077,
+        "p95": 6.234,
+        "maximum": 14.091
+      },
+      "steady": {
+        "n": 198,
+        "p50": 6.078,
+        "p95": 6.182,
+        "maximum": 6.432
+      },
+      "run": 1,
+      "eager": false,
+      "warm": false,
+      "requests": 340,
+      "asset_bytes": 84990257
+    },
+    {
+      "first_ms": 496.92,
+      "ready_ms": 721.86,
+      "peak_mib": 207.38,
+      "host_mib": 189.25,
+      "worker_mib": 18.13,
+      "loading": {
+        "n": 36,
+        "p50": 6.061,
+        "p95": 13.292,
+        "maximum": 14.129
+      },
+      "steady": {
+        "n": 198,
+        "p50": 6.078,
+        "p95": 6.183,
+        "maximum": 6.399
+      },
+      "run": 1,
+      "eager": false,
+      "warm": true,
+      "requests": 2,
+      "asset_bytes": 0
+    },
+    {
+      "first_ms": 4638.97,
+      "ready_ms": 4638.97,
+      "peak_mib": 255.01,
+      "host_mib": 236.64,
+      "worker_mib": 18.39,
+      "loading": null,
+      "steady": {
+        "n": 189,
+        "p50": 6.078,
+        "p95": 6.184,
+        "maximum": 53.682
+      },
+      "run": 1,
+      "eager": true,
+      "warm": false,
+      "requests": 340,
+      "asset_bytes": 84990257
+    },
+    {
+      "first_ms": 646.88,
+      "ready_ms": 646.88,
+      "peak_mib": 256.29,
+      "host_mib": 238.21,
+      "worker_mib": 18.1,
+      "loading": null,
+      "steady": {
+        "n": 197,
+        "p50": 6.077,
+        "p95": 6.192,
+        "maximum": 12.144
+      },
+      "run": 1,
+      "eager": true,
+      "warm": true,
+      "requests": 2,
+      "asset_bytes": 0
+    },
+    {
+      "first_ms": 6102.87,
+      "ready_ms": 6102.87,
+      "peak_mib": 261.2,
+      "host_mib": 242.93,
+      "worker_mib": 18.3,
+      "loading": null,
+      "steady": {
+        "n": 187,
+        "p50": 6.081,
+        "p95": 6.202,
+        "maximum": 60.739
+      },
+      "run": 2,
+      "eager": true,
+      "warm": false,
+      "requests": 340,
+      "asset_bytes": 84990257
+    },
+    {
+      "first_ms": 694.42,
+      "ready_ms": 694.42,
+      "peak_mib": 251.3,
+      "host_mib": 232.82,
+      "worker_mib": 18.51,
+      "loading": null,
+      "steady": {
+        "n": 198,
+        "p50": 6.074,
+        "p95": 6.197,
+        "maximum": 12.914
+      },
+      "run": 2,
+      "eager": true,
+      "warm": true,
+      "requests": 2,
+      "asset_bytes": 0
+    },
+    {
+      "first_ms": 463.67,
+      "ready_ms": 4282.7,
+      "peak_mib": 207.45,
+      "host_mib": 189.26,
+      "worker_mib": 18.19,
+      "loading": {
+        "n": 628,
+        "p50": 6.078,
+        "p95": 6.232,
+        "maximum": 12.135
+      },
+      "steady": {
+        "n": 198,
+        "p50": 6.081,
+        "p95": 6.154,
+        "maximum": 6.227
+      },
+      "run": 2,
+      "eager": false,
+      "warm": false,
+      "requests": 340,
+      "asset_bytes": 84990257
+    },
+    {
+      "first_ms": 531.52,
+      "ready_ms": 741.56,
+      "peak_mib": 201.66,
+      "host_mib": 183.39,
+      "worker_mib": 18.28,
+      "loading": {
+        "n": 34,
+        "p50": 6.058,
+        "p95": 12.286,
+        "maximum": 14.117
+      },
+      "steady": {
+        "n": 198,
+        "p50": 6.087,
+        "p95": 6.179,
+        "maximum": 6.284
+      },
+      "run": 2,
+      "eager": false,
+      "warm": true,
+      "requests": 2,
+      "asset_bytes": 0
+    },
+    {
+      "first_ms": 456.34,
+      "ready_ms": 4291.59,
+      "peak_mib": 205.67,
+      "host_mib": 187.54,
+      "worker_mib": 18.13,
+      "loading": {
+        "n": 630,
+        "p50": 6.077,
+        "p95": 6.255,
+        "maximum": 13.061
+      },
+      "steady": {
+        "n": 198,
+        "p50": 6.079,
+        "p95": 6.199,
+        "maximum": 6.49
+      },
+      "run": 3,
+      "eager": false,
+      "warm": false,
+      "requests": 340,
+      "asset_bytes": 84990257
+    },
+    {
+      "first_ms": 457.6,
+      "ready_ms": 694.89,
+      "peak_mib": 206.86,
+      "host_mib": 188.68,
+      "worker_mib": 18.18,
+      "loading": {
+        "n": 38,
+        "p50": 6.054,
+        "p95": 11.959,
+        "maximum": 14.725
+      },
+      "steady": {
+        "n": 198,
+        "p50": 6.081,
+        "p95": 6.181,
+        "maximum": 6.41
+      },
+      "run": 3,
+      "eager": false,
+      "warm": true,
+      "requests": 2,
+      "asset_bytes": 0
+    },
+    {
+      "first_ms": 6056.66,
+      "ready_ms": 6056.66,
+      "peak_mib": 262.06,
+      "host_mib": 243.85,
+      "worker_mib": 18.24,
+      "loading": null,
+      "steady": {
+        "n": 188,
+        "p50": 6.077,
+        "p95": 6.201,
+        "maximum": 56.992
+      },
+      "run": 3,
+      "eager": true,
+      "warm": false,
+      "requests": 340,
+      "asset_bytes": 84990257
+    },
+    {
+      "first_ms": 760.61,
+      "ready_ms": 760.61,
+      "peak_mib": 257.72,
+      "host_mib": 239.27,
+      "worker_mib": 18.47,
+      "loading": null,
+      "steady": {
+        "n": 198,
+        "p50": 6.077,
+        "p95": 6.17,
+        "maximum": 12.424
+      },
+      "run": 3,
+      "eager": true,
+      "warm": true,
+      "requests": 2,
+      "asset_bytes": 0
+    }
+  ]
+}
