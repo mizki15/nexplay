@@ -56,6 +56,7 @@ pub struct Pool {
     pending: Option<(usize, Upload)>,
     budget: usize,
     pub pacing: super::pacing::Pacing,
+    pub timer: Option<nexplay::StreamTimer>,
     ttl: usize,
     clip_idle: [usize; 18],
     pub ready: bool,
@@ -70,6 +71,7 @@ impl Pool {
             pending: None,
             budget: setting("NEXPLAY_VRAM_MIB", 128, 1, 1024) << 20,
             pacing: super::pacing::Pacing::configured(),
+            timer: None,
             ttl: setting("NEXPLAY_IDLE_FRAMES", 30, 0, 3600),
             clip_idle: [0; 18],
             ready: false,
@@ -150,7 +152,11 @@ impl Pool {
         }
         let mut sent = 0;
         if let Some((_, upload)) = &mut self.pending {
-            let (bytes, done) = scene.step_upload(upload, self.pacing.limit);
+            let (bytes, done) = if let Some(timer) = &mut self.timer {
+                timer.upload(scene, upload, self.pacing.limit)
+            } else {
+                scene.step_upload(upload, self.pacing.limit)
+            };
             sent = bytes;
             if done {
                 let (i, u) = self.pending.take().unwrap();

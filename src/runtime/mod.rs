@@ -32,6 +32,7 @@ pub struct Session {
     pool: Option<residency::Pool>,
     samples: Vec<[usize; 5]>,
     limits: Vec<usize>,
+    costs: Vec<serde_json::Value>,
     profile: Option<std::path::PathBuf>,
     start: std::time::Instant,
     first: Option<f64>,
@@ -42,6 +43,25 @@ pub struct Session {
     pending_sound: Option<u32>,
 }
 impl Session {
+    pub fn wants_timing(&self) -> bool {
+        self.guest.world.mesh_mask != 0
+            && self
+                .pool
+                .as_ref()
+                .is_some_and(|p| p.pacing.feedback != pacing::Feedback::Present)
+    }
+    pub fn init_timing(&mut self, scene: &nexplay::Scene) {
+        if self.wants_timing() {
+            let timer = nexplay::StreamTimer::new(scene);
+            if timer.is_none() {
+                eprintln!("Encoder timestamps unavailable, using present intervals");
+            }
+            self.pool.as_mut().unwrap().timer = timer;
+        }
+    }
+    pub fn timer(&mut self) -> Option<&mut nexplay::StreamTimer> {
+        self.pool.as_mut()?.timer.as_mut()
+    }
     pub fn presented(&mut self) -> Result<bool> {
         let ms = self.start.elapsed().as_secs_f64() * 1000.;
         self.first.get_or_insert(ms);
@@ -63,7 +83,7 @@ impl Session {
                 self.meter.samples.push(v);
             }
             if self.ready.is_some_and(|t| ms >= t + 1200.) && ms >= self.minimum_ms {
-                let result = serde_json::json!({"first_ms":self.first,"ready_ms":self.ready,"presents_ms":self.frames,"local_usage_budget":self.meter.samples,"stream":self.samples,"upload_limits":self.limits});
+                let result = serde_json::json!({"first_ms":self.first,"ready_ms":self.ready,"presents_ms":self.frames,"local_usage_budget":self.meter.samples,"stream":self.samples,"upload_limits":self.limits,"cost_ms":self.costs});
                 use std::io::Write;
                 std::fs::File::create_new(path)?.write_all(result.to_string().as_bytes())?;
                 return Ok(true);
@@ -75,6 +95,24 @@ impl Session {
         if self.first.is_none() && self.frames.is_empty() {
             self.meter
                 .init(scene.info()["adapter"].as_str().unwrap_or(""));
+        }
+        if let Some(pool) = &mut self.pool {
+            if let Some(timer) = &mut pool.timer {
+                for c in timer.poll(scene) {
+                    pool.pacing.observe(c);
+                    if self.profile.is_some() {
+                        self.costs.push(serde_json::json!([
+                            c.frame,
+                            c.bytes,
+                            c.cpu_draw,
+                            c.cpu_copy,
+                            c.gpu_draw,
+                            c.gpu_copy,
+                            timer.current.frame
+                        ]));
+                    }
+                }
+            }
         }
         let mut uploaded = false;
         if let Some(mut loader) = self.loader.take() {
@@ -123,11 +161,15 @@ impl Session {
         if !stepped && !uploaded {
             return Ok(());
         }
+        let start = std::time::Instant::now();
         scene.package_frame(
             &self.guest.world,
             &self.materials,
             self.media.model.as_ref(),
         );
+        if let Some(t) = self.timer() {
+            t.current.cpu_draw = start.elapsed().as_secs_f64() * 1000.;
+        }
         Ok(())
     }
 }
@@ -256,6 +298,7 @@ pub fn cli(args: &[String], height: u32) -> Result<Option<Session>> {
         pool,
         samples: vec![],
         limits: vec![],
+        costs: vec![],
         _cache: lock,
         loader,
         profile,

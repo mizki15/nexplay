@@ -57,7 +57,7 @@ impl ApplicationHandler for App {
             &i,
             Some(&surface),
             self.height,
-            false,
+            self.runtime.as_ref().is_some_and(|r| r.wants_timing()),
             out.height,
             if self.runtime.is_some() {
                 wgpu::MemoryHints::MemoryUsage
@@ -65,7 +65,8 @@ impl ApplicationHandler for App {
                 Default::default()
             },
         ));
-        if let Some(r) = &self.runtime {
+        if let Some(r) = &mut self.runtime {
+            r.init_timing(&scene);
             window.set_title(&format!("NEXPLAY / {}", r.title));
         } else if let Some(m) = self.lod {
             scene.alpine(m);
@@ -175,7 +176,11 @@ impl ApplicationHandler for App {
                     let tick = self.alpine_start.map_or(self.tick, |start| {
                         (start.elapsed().as_secs_f64() * 60.) as u32
                     });
-                    if scene.present(s, tick) {
+                    let presented = match self.runtime.as_mut().and_then(|r| r.timer()) {
+                        Some(t) => t.present(scene, s, tick),
+                        None => scene.present(s, tick),
+                    };
+                    if presented {
                         if let Some(r) = &mut self.runtime {
                             match r.presented() {
                                 Ok(true) => {
