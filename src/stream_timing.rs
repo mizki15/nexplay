@@ -18,7 +18,57 @@ struct Slot {
     pending: Option<(StreamCost, oneshot::Receiver<bool>)>,
 }
 
+// Each outstanding mapping owns its buffer. Never wait for a busy slot.
+// Bound retained upload memory independently of the GLB residency pool.
+#[derive(Default)]
+pub(super) struct Scanlines {
+    current: Option<Buffer>,
+    waiting: Vec<(Buffer, oneshot::Receiver<bool>)>,
+    free: Vec<Buffer>,
+}
+impl Scanlines {
+    pub fn acquire(&mut self, d: &Device, size: u64) -> &Buffer {
+        let mut i = 0;
+        while i < self.waiting.len() {
+            match self.waiting[i].1.try_recv() {
+                Ok(None) => i += 1,
+                result => {
+                    let (b, _) = self.waiting.swap_remove(i);
+                    if matches!(result, Ok(Some(true))) {
+                        self.free.push(b);
+                    }
+                }
+            }
+        }
+        let b = if let Some(i) = self.free.iter().position(|b| b.size() >= size) {
+            self.free.swap_remove(i)
+        } else {
+            self.free.pop();
+            d.create_buffer(&BufferDescriptor {
+                label: Some("stream scanlines"),
+                size: size.next_multiple_of(256 << 10),
+                usage: BufferUsages::MAP_WRITE | BufferUsages::COPY_SRC,
+                mapped_at_creation: true,
+            })
+        };
+        self.current.insert(b)
+    }
+    fn recycle(&mut self) {
+        if let Some(b) = self.current.take() {
+            if self.free.len() + self.waiting.len() >= 3 || b.size() > 5 << 20 {
+                return;
+            }
+            let (tx, rx) = oneshot::channel();
+            b.slice(..).map_async(MapMode::Write, move |r| {
+                let _ = tx.send(r.is_ok());
+            });
+            self.waiting.push((b, rx));
+        }
+    }
+}
+
 pub struct StreamTimer {
+    staging: Scanlines,
     queries: QuerySet,
     resolved: Buffer,
     slots: [Slot; 4],
@@ -52,6 +102,7 @@ impl StreamTimer {
                 pending: None,
             }),
             commands: None,
+            staging: Default::default(),
             current: StreamCost::default(),
         })
     }
@@ -97,7 +148,7 @@ impl StreamTimer {
         let start = Instant::now();
         let mut enc = scene.device.create_command_encoder(&Default::default());
         enc.write_timestamp(&self.queries, 2);
-        let result = scene.record_upload(u, limit, Some(&mut enc));
+        let result = scene.record_upload(u, limit, Some((&mut enc, &mut self.staging)));
         enc.write_timestamp(&self.queries, 3);
         self.commands = Some(enc.finish());
         self.current.cpu_copy = start.elapsed().as_secs_f64() * 1000.;
@@ -127,6 +178,7 @@ impl StreamTimer {
         scene
             .queue
             .submit(self.commands.take().into_iter().chain([enc.finish()]));
+        self.staging.recycle();
         if let Some(slot) = free {
             let (tx, rx) = oneshot::channel();
             slot.pending = Some((self.current, rx));
@@ -147,6 +199,7 @@ impl StreamTimer {
                 // The mesh cursor has advanced. Preserve the copy even if presentation failed.
                 if let Some(cmd) = self.commands.take() {
                     scene.queue.submit([cmd]);
+                    self.staging.recycle();
                 }
                 self.current = StreamCost {
                     frame: self.current.frame,

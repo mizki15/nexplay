@@ -115,7 +115,7 @@ pub struct Upload {
 // Write whole vertices and scanlines, never exposing a partially filled batch.
 fn transfer(
     q: &Queue,
-    mut recorder: Option<(&Device, &mut CommandEncoder)>,
+    mut recorder: Option<(&Device, &mut CommandEncoder, &mut stream_timing::Scanlines)>,
     (corners, tex): &(Buffer, Texture),
     mesh: &TexturedMesh,
     cursor: &mut usize,
@@ -127,7 +127,7 @@ fn transfer(
         let n = (vertices.len() - start).min(limit / 32 * 32);
         if n > 0 {
             let data = &vertices[start..start + n];
-            if let Some((d, enc)) = &mut recorder {
+            if let Some((d, enc, _)) = &mut recorder {
                 let src = d.create_buffer_init(&util::BufferInitDescriptor {
                     label: Some("stream vertices"),
                     contents: data,
@@ -147,16 +147,12 @@ fn transfer(
         if rows > 0 {
             let mut dst = tex.as_image_copy();
             dst.origin.y = (offset / pitch) as u32;
-            if let Some((d, enc)) = recorder {
+            if let Some((d, enc, staging)) = recorder {
                 let stride = pitch.next_multiple_of(COPY_BYTES_PER_ROW_ALIGNMENT as usize);
-                let src = d.create_buffer(&BufferDescriptor {
-                    label: Some("stream scanlines"),
-                    size: (stride * rows) as u64,
-                    usage: BufferUsages::MAP_WRITE | BufferUsages::COPY_SRC,
-                    mapped_at_creation: true,
-                });
+                let size = (stride * rows) as u64;
+                let src = staging.acquire(d, size);
                 {
-                    let mut mapped = src.slice(..).get_mapped_range_mut();
+                    let mut mapped = src.slice(..size).get_mapped_range_mut();
                     let data = &mesh.rgba[offset..offset + rows * pitch];
                     if stride == pitch {
                         mapped.copy_from_slice(data);
@@ -172,7 +168,7 @@ fn transfer(
                 src.unmap();
                 enc.copy_buffer_to_texture(
                     TexelCopyBufferInfo {
-                        buffer: &src,
+                        buffer: src,
                         layout: TexelCopyBufferLayout {
                             offset: 0,
                             bytes_per_row: Some(stride as u32),
@@ -233,11 +229,11 @@ impl Scene {
         &self,
         u: &mut Upload,
         limit: usize,
-        enc: Option<&mut CommandEncoder>,
+        enc: Option<(&mut CommandEncoder, &mut stream_timing::Scanlines)>,
     ) -> (usize, bool) {
         let n = transfer(
             &self.queue,
-            enc.map(|e| (&self.device, e)),
+            enc.map(|(e, b)| (&self.device, e, b)),
             &u.targets,
             &u.mesh,
             &mut u.cursor,
